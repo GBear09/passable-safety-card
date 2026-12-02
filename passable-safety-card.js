@@ -1,6 +1,6 @@
 /**
  * Passable Safety Card
- * Version: 2.2.0
+ * Version: 2.2.1
  * GitHub: https://github.com/GBear09/passable-safety-card
  *
  * Passable design-system Smoke & CO Safety Command Center with dynamic auto-discovery
@@ -9,7 +9,7 @@
  * popup and inline "full" Command Center mode (ideal for dashboards or browser_mod popups).
  */
 
-const CARD_VERSION = "2.2.0";
+const CARD_VERSION = "2.2.1";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -2959,26 +2959,33 @@ export class PassableSafetyCard extends LitElement {
         background: transparent;
         padding: 0;
         gap: 2px;
+        width: 100%;
         box-sizing: border-box;
       }
       .popup-tab {
         position: relative;
         overflow: hidden;
         min-width: 0;
-        min-height: 40px;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        padding: 8px 6px;
-        border-radius: 6px;
-        background: var(--m3-surface-high);
+        gap: 3px;
+        padding: 8px 4px;
+        min-height: 40px;
+        border-radius: 8px;
+        background: var(--m3-surface-highest);
         border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 45%, transparent);
-        font-family: inherit;
         color: var(--m3-on-surface-variant);
-        font-size: 12px;
+        font-family: inherit;
+        font-size: 0.72rem;
+        line-height: 1.15;
         font-weight: 600;
+        text-align: center;
+        white-space: normal;
         cursor: pointer;
+        user-select: none;
+        box-sizing: border-box;
         transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast), border-color var(--m3-effects-fast);
       }
       .popup-tab:first-child {
@@ -2989,24 +2996,40 @@ export class PassableSafetyCard extends LitElement {
         border-start-end-radius: var(--m3-radius-full);
         border-end-end-radius: var(--m3-radius-full);
       }
-      .popup-tab:hover:not(.active-tab) {
-        background: var(--m3-surface-highest);
-        color: var(--m3-on-surface);
-      }
-      .popup-tab:active {
-        border-radius: var(--m3-radius-sm);
-        transform: scale(0.96);
-      }
       .popup-tab ha-icon {
         --mdc-icon-size: 16px;
+        flex-shrink: 0;
+      }
+      .popup-tab:hover {
+        color: var(--m3-on-surface);
+        background: var(--m3-state-hover);
+      }
+      .popup-tab:active {
+        border-radius: 10px;
+        transform: scale(0.96);
       }
       .popup-tab.active-tab {
         border-radius: var(--m3-radius-full);
-        background: var(--m3-primary);
-        border-color: var(--m3-primary);
-        color: var(--m3-on-primary);
+        background: var(--m3-secondary-container);
+        color: var(--m3-on-secondary-container);
+        border-color: color-mix(in srgb, var(--m3-primary) 40%, transparent);
         font-weight: 700;
-        box-shadow: var(--md-sys-elevation-level1, 0 2px 8px rgba(0, 0, 0, 0.18));
+        box-shadow: var(--md-sys-elevation-level1, 0 2px 6px rgba(0, 0, 0, 0.14));
+      }
+      .popup-tab.active-tab ha-icon {
+        color: var(--m3-on-secondary-container);
+      }
+      @media (max-width: 460px) {
+        .popup-tabs {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .popup-tab {
+          padding: 7px 3px;
+          font-size: 0.68rem;
+        }
+        .popup-tab ha-icon {
+          --mdc-icon-size: 15px;
+        }
       }
 
       .view-container {
