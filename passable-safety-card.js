@@ -1,6 +1,6 @@
 /**
  * Passable Safety Card
- * Version: 2.0.1
+ * Version: 2.1.0
  * GitHub: https://github.com/GBear09/passable-safety-card
  *
  * Passable design-system Smoke & CO Safety Command Center with dynamic auto-discovery
@@ -9,7 +9,7 @@
  * popup and inline "full" Command Center mode (ideal for dashboards or browser_mod popups).
  */
 
-const CARD_VERSION = "2.0.1";
+const CARD_VERSION = "2.1.0";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -210,6 +210,15 @@ export class PassableSafetyCard extends LitElement {
       return this.config.summary_grouping === "devices" ? 6 : 4;
     }
     return 8;
+  }
+
+  getGridOptions() {
+    return {
+      columns: 12,
+      min_columns: 6,
+      rows: "auto",
+      min_rows: 2,
+    };
   }
 
   connectedCallback() {
@@ -2207,6 +2216,15 @@ export class PassableSafetyCard extends LitElement {
             <span>${this._toastMsg}</span>
           </div>
           <div class="popup-header">
+            <button
+              type="button"
+              class="close-button"
+              @click=${() => this._closeModal()}
+              aria-label="Close"
+              title="Close"
+            >
+              <ha-icon icon="mdi:close"></ha-icon>
+            </button>
             <div class="popup-header-left">
               <div class="popup-badge-icon ${summary.overallTone}">
                 <ha-icon icon="${this.config.icon || "mdi:fire-alert"}" style="--mdc-icon-size:19px;"></ha-icon>
@@ -2216,14 +2234,6 @@ export class PassableSafetyCard extends LitElement {
                 <div class="popup-header-sub">${summary.headline}</div>
               </div>
             </div>
-            <button
-              type="button"
-              class="close-button"
-              @click=${() => this._closeModal()}
-              aria-label="Close"
-            >
-              <ha-icon icon="mdi:close"></ha-icon>
-            </button>
           </div>
 
           ${this._renderCommandCenterTabs(topology, summary)}
@@ -2265,7 +2275,7 @@ export class PassableSafetyCard extends LitElement {
                   <h1 class="title">
                     <ha-icon
                       icon="${this.config.icon || "mdi:shield-check"}"
-                      style="margin-right: 8px; color: var(--primary-color);"
+                      style="margin-right: 8px; color: var(--m3-primary);"
                     ></ha-icon>
                     ${title}
                   </h1>
@@ -2300,7 +2310,7 @@ export class PassableSafetyCard extends LitElement {
               <div class="confirm-overlay" @click=${() => (this._confirmDialog = null)}>
                 <div class="confirm-card" @click=${(e) => e.stopPropagation()}>
                   <div class="confirm-header">
-                    <ha-icon icon="mdi:alert-outline" style="color: var(--error-color, #ef4444);"></ha-icon>
+                    <ha-icon icon="mdi:alert-outline" style="color: var(--m3-danger);"></ha-icon>
                     <span>${this._confirmDialog.title}</span>
                   </div>
                   <div class="confirm-body">${this._confirmDialog.message}</div>
@@ -2337,13 +2347,75 @@ export class PassableSafetyCard extends LitElement {
         display: block;
         width: 100%;
         box-sizing: border-box;
+        font-family: var(--ha-font-family-body, var(--font-family, inherit));
+
+        /* Material 3 Expressive Surface Hierarchy (Nerwyn Material You v5 + HA fallbacks) */
+        --m3-surface-low: var(--md-sys-color-surface-container-low, var(--card-background-color, #fff));
+        --m3-surface: var(--md-sys-color-surface-container, rgba(128, 128, 128, 0.08));
+        --m3-surface-high: var(--md-sys-color-surface-container-high, rgba(128, 128, 128, 0.12));
+        --m3-surface-highest: var(--md-sys-color-surface-container-highest, rgba(128, 128, 128, 0.16));
+        --m3-on-surface: var(--md-sys-color-on-surface, var(--primary-text-color));
+        --m3-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--secondary-text-color));
+        --m3-outline-variant: var(--md-sys-color-outline-variant, var(--divider-color, rgba(128, 128, 128, 0.22)));
+
+        /* Material 3 Accent Roles */
+        --m3-primary: var(--md-sys-color-primary, var(--primary-color, #03a9f4));
+        --m3-on-primary: var(--md-sys-color-on-primary, var(--text-primary-color, #fff));
+        --m3-primary-container: var(--md-sys-color-primary-container, color-mix(in srgb, var(--m3-primary) 18%, transparent));
+        --m3-on-primary-container: var(--md-sys-color-on-primary-container, var(--m3-primary));
+        --m3-secondary-container: var(--md-sys-color-secondary-container, color-mix(in srgb, var(--m3-primary) 14%, var(--m3-surface-high)));
+        --m3-on-secondary-container: var(--md-sys-color-on-secondary-container, var(--m3-on-surface));
+        --m3-tertiary: var(--md-sys-color-tertiary, #9333ea);
+        --m3-tertiary-container: var(--md-sys-color-tertiary-container, color-mix(in srgb, var(--m3-tertiary) 18%, transparent));
+        --m3-on-tertiary-container: var(--md-sys-color-on-tertiary-container, var(--m3-tertiary));
+        --m3-error: var(--md-sys-color-error, var(--error-color, #dc2626));
+        --m3-error-container: var(--md-sys-color-error-container, color-mix(in srgb, var(--m3-error) 18%, transparent));
+        --m3-on-error-container: var(--md-sys-color-on-error-container, var(--m3-error));
+
+        /* Harmonized Semantic Safety Colors (Nest Protect & X-Sense) */
+        --m3-good: var(--success-color, #16a34a);
+        --m3-warn: var(--warning-color, #d97706);
+        --m3-danger: var(--error-color, #dc2626);
+        --m3-info: var(--info-color, #0284c7);
+
+        /* Material 3 Expressive Shape Scale */
+        --m3-radius-card: var(--ha-card-border-radius, var(--md-sys-shape-corner-extra-large, 28px));
+        --m3-radius-inner: clamp(16px, calc(var(--ha-card-border-radius, 28px) - 8px), 20px);
+        --m3-radius-lg: var(--md-sys-shape-corner-large, 16px);
+        --m3-radius-md: var(--md-sys-shape-corner-medium, 12px);
+        --m3-radius-sm: var(--md-sys-shape-corner-small, 8px);
+        --m3-radius-full: var(--md-sys-shape-corner-full, 9999px);
+
+        /* Material 3 Expressive Spring Motion */
+        --m3-spatial-fast: var(--md-sys-motion-expressive-spatial-fast, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+        --m3-spatial-default: var(--md-sys-motion-expressive-spatial-default, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
+        --m3-effects-fast: var(--md-sys-motion-expressive-effects-fast, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
+        --m3-effects-default: var(--md-sys-motion-expressive-effects-default, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+
+        /* State Layers & Focus */
+        --m3-state-hover: color-mix(in srgb, var(--m3-on-surface) 8%, transparent);
+        --m3-state-press: color-mix(in srgb, var(--m3-on-surface) 12%, transparent);
+        --m3-focus-ring: var(--wa-focus-ring, 3px solid var(--md-sys-color-secondary, var(--m3-primary)));
+      }
+
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      .safety-summary-strip:focus-visible,
+      .unit-tile-card:focus-visible,
+      .detector-header:focus-visible,
+      .status-badge:focus-visible,
+      .activity-expand-bar:focus-visible,
+      .component-test-pill:focus-visible {
+        outline: var(--m3-focus-ring);
+        outline-offset: 2px;
       }
 
       ha-card {
-        border-radius: var(--ha-card-border-radius, 12px);
-        background: var(--ha-card-background, var(--card-background-color, #fff));
-        box-shadow: var(--ha-card-box-shadow, 0 2px 4px rgba(0, 0, 0, 0.1));
-        color: var(--primary-text-color);
+        border-radius: var(--m3-radius-card);
+        background: var(--ha-card-background, var(--m3-surface-low));
+        box-shadow: var(--ha-card-box-shadow, var(--md-sys-elevation-level1, 0 2px 4px rgba(0, 0, 0, 0.1)));
+        color: var(--m3-on-surface);
         position: relative;
         overflow: hidden;
         box-sizing: border-box;
@@ -2354,20 +2426,20 @@ export class PassableSafetyCard extends LitElement {
         top: 18px;
         left: 50%;
         transform: translateX(-50%) translateY(-14px);
-        background: var(--primary-text-color);
-        color: var(--card-background-color, #fff);
+        background: var(--m3-on-surface);
+        color: var(--m3-surface-low);
         padding: 8px 16px;
-        border-radius: 999px;
+        border-radius: var(--m3-radius-full);
         font-size: 12.5px;
         font-weight: 700;
         pointer-events: none;
         opacity: 0;
-        transition: all 0.25s ease;
+        transition: opacity var(--m3-effects-default), transform var(--m3-spatial-fast);
         z-index: 10005;
         display: flex;
         align-items: center;
         gap: 6px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+        box-shadow: var(--md-sys-elevation-level3, 0 8px 24px rgba(0, 0, 0, 0.28));
       }
       .toast.show {
         opacity: 1;
@@ -2380,7 +2452,7 @@ export class PassableSafetyCard extends LitElement {
         justify-content: space-between;
         align-items: flex-end;
         gap: 10px;
-        border-bottom: 1px solid var(--divider-color, #e0e0e0);
+        border-bottom: 1px solid var(--m3-outline-variant);
         margin-bottom: 12px;
       }
       .header-left {
@@ -2389,17 +2461,20 @@ export class PassableSafetyCard extends LitElement {
         min-width: 0;
       }
       .title {
-        font-size: 24px;
-        font-weight: 500;
-        letter-spacing: -0.01em;
+        font-family: var(--ha-font-family-heading, var(--font-family, inherit));
+        font-size: var(--md-sys-typescale-emphasized-headline-small-size, 22px);
+        font-weight: var(--md-sys-typescale-emphasized-headline-small-weight, 600);
+        line-height: var(--md-sys-typescale-headline-small-line-height, 28px);
+        letter-spacing: var(--md-sys-typescale-headline-small-tracking, -0.01em);
         margin: 0;
-        color: var(--primary-text-color);
+        color: var(--m3-on-surface);
         display: flex;
         align-items: center;
       }
       .subtitle {
-        font-size: 14px;
-        color: var(--secondary-text-color, #757575);
+        font-size: var(--md-sys-typescale-body-medium-size, 14px);
+        line-height: var(--md-sys-typescale-body-medium-line-height, 20px);
+        color: var(--m3-on-surface-variant);
         margin: 4px 0 0;
       }
       .header-right {
@@ -2408,21 +2483,22 @@ export class PassableSafetyCard extends LitElement {
       .header-state-chip {
         font-size: 11px;
         font-weight: 700;
-        padding: 3px 9px;
-        border-radius: 999px;
+        padding: 3px 10px;
+        border-radius: var(--m3-radius-full);
         text-transform: uppercase;
+        letter-spacing: 0.03em;
       }
       .header-state-chip.safe {
-        background: rgba(34, 197, 94, 0.16);
-        color: #16a34a;
+        background: color-mix(in srgb, var(--m3-good) 16%, transparent);
+        color: var(--m3-good);
       }
       .header-state-chip.warning {
-        background: rgba(245, 158, 11, 0.18);
-        color: #d97706;
+        background: color-mix(in srgb, var(--m3-warn) 18%, transparent);
+        color: var(--m3-warn);
       }
       .header-state-chip.danger {
-        background: rgba(239, 68, 68, 0.2);
-        color: #ef4444;
+        background: color-mix(in srgb, var(--m3-danger) 20%, transparent);
+        color: var(--m3-danger);
       }
 
       .card-content {
@@ -2444,25 +2520,33 @@ export class PassableSafetyCard extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 7px 12px;
-        min-height: 36px;
-        border-radius: 12px;
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.1));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16));
+        padding: 8px 12px;
+        min-height: 40px;
+        border-radius: var(--m3-radius-inner);
+        background: var(--m3-surface);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
         cursor: pointer;
         box-sizing: border-box;
+        transition: background var(--m3-effects-default), border-color var(--m3-effects-fast), transform var(--m3-spatial-fast);
+      }
+      .safety-summary-strip:hover {
+        background: color-mix(in srgb, var(--m3-surface) 92%, var(--m3-on-surface));
+        border-color: color-mix(in srgb, var(--m3-primary) 42%, transparent);
+      }
+      .safety-summary-strip:active {
+        transform: scale(0.99);
       }
       .safety-summary-strip.safe {
-        background: rgba(34, 197, 94, 0.08);
-        border-color: rgba(34, 197, 94, 0.3);
+        background: color-mix(in srgb, var(--m3-good) 10%, var(--m3-surface));
+        border-color: color-mix(in srgb, var(--m3-good) 32%, transparent);
       }
       .safety-summary-strip.warning {
-        background: rgba(245, 158, 11, 0.1);
-        border-color: rgba(245, 158, 11, 0.36);
+        background: color-mix(in srgb, var(--m3-warn) 12%, var(--m3-surface));
+        border-color: color-mix(in srgb, var(--m3-warn) 38%, transparent);
       }
       .safety-summary-strip.danger {
-        background: rgba(239, 68, 68, 0.12);
-        border-color: rgba(239, 68, 68, 0.45);
+        background: color-mix(in srgb, var(--m3-danger) 12%, var(--m3-surface));
+        border-color: color-mix(in srgb, var(--m3-danger) 45%, transparent);
       }
       .summary-strip-left {
         display: flex;
@@ -2481,20 +2565,20 @@ export class PassableSafetyCard extends LitElement {
       .summary-status-dot {
         width: 8px;
         height: 8px;
-        border-radius: 50%;
+        border-radius: var(--m3-radius-full);
         flex-shrink: 0;
       }
       .summary-status-dot.safe {
-        background: #22c55e;
-        box-shadow: 0 0 6px rgba(34, 197, 94, 0.6);
+        background: var(--m3-good);
+        box-shadow: 0 0 6px color-mix(in srgb, var(--m3-good) 55%, transparent);
       }
       .summary-status-dot.warning {
-        background: #f59e0b;
-        box-shadow: 0 0 7px rgba(245, 158, 11, 0.7);
+        background: var(--m3-warn);
+        box-shadow: 0 0 7px color-mix(in srgb, var(--m3-warn) 65%, transparent);
       }
       .summary-status-dot.danger {
-        background: #ef4444;
-        box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+        background: var(--m3-danger);
+        box-shadow: 0 0 8px color-mix(in srgb, var(--m3-danger) 80%, transparent);
         animation: gentle-pulse 1.3s ease-in-out infinite;
       }
       @keyframes gentle-pulse {
@@ -2504,6 +2588,7 @@ export class PassableSafetyCard extends LitElement {
       .summary-status-label {
         font-size: 13.5px;
         font-weight: 700;
+        color: var(--m3-on-surface);
         overflow: hidden;
         text-overflow: ellipsis;
       }
@@ -2517,29 +2602,37 @@ export class PassableSafetyCard extends LitElement {
         gap: 3px;
         font-size: 12px;
         font-weight: 600;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
+        font-variant-numeric: tabular-nums;
       }
       .summary-meta-pill.armed {
-        color: #16a34a;
+        color: var(--m3-good);
       }
       .summary-meta-pill ha-icon {
         --mdc-icon-size: 14px;
       }
       .strip-circle-btn {
-        width: 28px;
-        height: 28px;
-        border-radius: 50%;
+        width: 34px;
+        height: 34px;
+        border-radius: var(--m3-radius-full);
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: var(--card-background-color, rgba(128, 128, 128, 0.1));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2));
-        color: var(--primary-text-color);
+        background: var(--m3-surface-highest);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+        color: var(--m3-on-surface);
         cursor: pointer;
         padding: 0;
+        flex-shrink: 0;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), border-color var(--m3-effects-fast);
       }
       .strip-circle-btn:hover {
-        border-color: var(--primary-color, #03a9f4);
+        border-color: var(--m3-primary);
+        background: color-mix(in srgb, var(--m3-surface-highest) 88%, var(--m3-on-surface));
+      }
+      .strip-circle-btn:active {
+        border-radius: var(--m3-radius-sm);
+        transform: scale(0.92);
       }
 
       /* SUMMARY TILES */
@@ -2549,26 +2642,30 @@ export class PassableSafetyCard extends LitElement {
         gap: 8px;
       }
       .unit-tile-card {
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.08));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16));
-        border-radius: 14px;
-        padding: 11px 13px;
+        background: var(--m3-surface);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
+        border-radius: var(--m3-radius-inner);
+        padding: 12px 13px;
         display: flex;
         flex-direction: column;
         gap: 8px;
         cursor: pointer;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        transition: background var(--m3-effects-default), border-color var(--m3-effects-fast), box-shadow var(--m3-effects-default), transform var(--m3-spatial-fast);
       }
       .unit-tile-card:hover {
-        border-color: rgba(var(--rgb-primary-color, 3, 169, 244), 0.4);
+        border-color: color-mix(in srgb, var(--m3-primary) 42%, transparent);
+        box-shadow: var(--md-sys-elevation-level2, 0 3px 10px rgba(0, 0, 0, 0.1));
+      }
+      .unit-tile-card:active {
+        transform: scale(0.992);
       }
       .unit-tile-card.state-warning {
-        background: rgba(245, 158, 11, 0.08);
-        border-color: rgba(245, 158, 11, 0.42);
+        background: color-mix(in srgb, var(--m3-warn) 10%, var(--m3-surface));
+        border-color: color-mix(in srgb, var(--m3-warn) 44%, transparent);
       }
       .unit-tile-card.state-danger {
-        background: rgba(239, 68, 68, 0.1);
-        border-color: rgba(239, 68, 68, 0.55);
+        background: color-mix(in srgb, var(--m3-danger) 10%, var(--m3-surface));
+        border-color: color-mix(in srgb, var(--m3-danger) 55%, transparent);
       }
       .unit-tile-header {
         display: flex;
@@ -2586,12 +2683,12 @@ export class PassableSafetyCard extends LitElement {
       .model-thumb-box {
         width: 42px;
         height: 42px;
-        border-radius: 11px;
+        border-radius: var(--m3-radius-md);
         display: flex;
         align-items: center;
         justify-content: center;
-        background: var(--card-background-color, #fff);
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.18));
+        background: var(--m3-surface-highest);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
         flex-shrink: 0;
       }
       .unit-title-stack {
@@ -2608,10 +2705,12 @@ export class PassableSafetyCard extends LitElement {
         gap: 5px;
       }
       .unit-title {
-        font-size: 15.5px;
+        font-family: var(--ha-font-family-heading, var(--font-family, inherit));
+        font-size: var(--md-sys-typescale-title-medium-size, 15.5px);
         font-weight: 700;
         margin: 0;
         line-height: 1.2;
+        color: var(--m3-on-surface);
       }
       .unit-subtitle-row {
         display: flex;
@@ -2619,7 +2718,7 @@ export class PassableSafetyCard extends LitElement {
         gap: 6px;
         font-size: 12.5px;
         font-weight: 600;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
         min-width: 0;
       }
       .sub-truncate {
@@ -2631,16 +2730,27 @@ export class PassableSafetyCard extends LitElement {
         display: inline-flex;
         align-items: center;
         gap: 2px;
-        padding: 2px 7px;
-        border-radius: 999px;
-        background: var(--card-background-color, rgba(128, 128, 128, 0.12));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.22));
-        color: var(--primary-text-color);
+        padding: 3px 9px;
+        min-height: 26px;
+        border-radius: var(--m3-radius-full);
+        background: var(--m3-surface-high);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+        color: var(--m3-on-surface);
         font-family: inherit;
         font-size: 11.5px;
         font-weight: 700;
         cursor: pointer;
         flex-shrink: 0;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), border-color var(--m3-effects-fast);
+      }
+      .inline-tray-btn:hover {
+        border-color: var(--m3-primary);
+        background: var(--m3-primary-container);
+        color: var(--m3-on-primary-container);
+      }
+      .inline-tray-btn:active {
+        border-radius: var(--m3-radius-sm);
+        transform: scale(0.95);
       }
       .inline-tray-btn ha-icon {
         --mdc-icon-size: 14px;
@@ -2650,15 +2760,17 @@ export class PassableSafetyCard extends LitElement {
         flex-shrink: 0;
       }
       .unit-primary-val {
+        font-family: var(--ha-font-family-heading, var(--font-family, inherit));
         font-size: 20px;
         font-weight: 800;
         font-variant-numeric: tabular-nums;
         line-height: 1.1;
+        color: var(--m3-on-surface);
       }
       .unit-primary-sub {
         font-size: 12px;
         font-weight: 600;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
       }
 
       .summary-rings-pair {
@@ -2691,11 +2803,12 @@ export class PassableSafetyCard extends LitElement {
         font-size: 10.5px;
         font-weight: 800;
         font-variant-numeric: tabular-nums;
+        color: var(--m3-on-surface);
       }
       .summary-ring-label {
         font-size: 10px;
         font-weight: 700;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
       }
 
       .unit-telemetry-tray {
@@ -2703,41 +2816,53 @@ export class PassableSafetyCard extends LitElement {
         grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
         gap: 6px;
         padding-top: 8px;
-        border-top: 1px dashed var(--divider-color, rgba(128, 128, 128, 0.25));
+        border-top: 1px dashed var(--m3-outline-variant);
       }
       .telemetry-mini-card {
         display: flex;
         flex-direction: column;
         gap: 1px;
-        padding: 6px 8px;
-        border-radius: 10px;
-        background: var(--card-background-color, rgba(128, 128, 128, 0.08));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16));
+        padding: 7px 9px;
+        border-radius: var(--m3-radius-md);
+        background: var(--m3-surface-high);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
       }
       .t-mini-label {
         font-size: 10.5px;
         font-weight: 700;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
         text-transform: uppercase;
       }
       .t-mini-val {
         font-size: 12.5px;
         font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--m3-on-surface);
       }
       .t-mini-sub {
         font-size: 10.5px;
         font-weight: 700;
       }
       .tray-action-btn {
-        padding: 7px 10px;
-        border-radius: 10px;
-        border: 1px solid var(--divider-color);
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color);
+        padding: 7px 12px;
+        min-height: 34px;
+        border-radius: var(--m3-radius-full);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+        background: var(--m3-surface-highest);
+        color: var(--m3-on-surface);
         font-family: inherit;
         font-size: 12px;
         font-weight: 700;
         cursor: pointer;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast);
+      }
+      .tray-action-btn:hover {
+        background: var(--m3-primary-container);
+        color: var(--m3-on-primary-container);
+      }
+      .tray-action-btn:active {
+        border-radius: var(--m3-radius-sm);
+        transform: scale(0.95);
       }
 
       /* FOOTER STRIP */
@@ -2759,72 +2884,99 @@ export class PassableSafetyCard extends LitElement {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.22));
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.08));
-        color: var(--primary-text-color);
+        padding: 5px 11px;
+        min-height: 32px;
+        border-radius: var(--m3-radius-full);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+        background: var(--m3-surface);
+        color: var(--m3-on-surface);
         font-family: inherit;
         font-size: 12px;
         font-weight: 600;
         cursor: pointer;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), border-color var(--m3-effects-fast);
+      }
+      .footer-chip:hover {
+        border-color: var(--m3-primary);
+        background: var(--m3-surface-high);
+      }
+      .footer-chip:active {
+        border-radius: var(--m3-radius-sm);
+        transform: scale(0.95);
       }
       .footer-chip.warning {
-        background: rgba(245, 158, 11, 0.14);
-        border-color: rgba(245, 158, 11, 0.36);
-        color: #d97706;
+        background: color-mix(in srgb, var(--m3-warn) 14%, transparent);
+        border-color: color-mix(in srgb, var(--m3-warn) 36%, transparent);
+        color: var(--m3-warn);
       }
       .footer-chip.info {
-        background: rgba(14, 165, 233, 0.14);
-        border-color: rgba(14, 165, 233, 0.34);
-        color: #0284c7;
+        background: color-mix(in srgb, var(--m3-info) 14%, transparent);
+        border-color: color-mix(in srgb, var(--m3-info) 34%, transparent);
+        color: var(--m3-info);
       }
       .footer-command-link {
         background: none;
         border: none;
-        color: var(--primary-color, #03a9f4);
+        border-radius: var(--m3-radius-full);
+        color: var(--m3-primary);
         font-family: inherit;
         font-size: 12.5px;
         font-weight: 700;
         cursor: pointer;
-        padding: 4px 2px;
+        padding: 6px 8px;
+        transition: background var(--m3-effects-fast), transform var(--m3-spatial-fast);
+      }
+      .footer-command-link:hover {
+        background: var(--m3-state-hover);
+      }
+      .footer-command-link:active {
+        transform: scale(0.96);
       }
 
       /* INLINE & MODAL COMMAND CENTER TABS */
       .popup-tabs {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.12));
+        background: var(--m3-surface);
         padding: 4px;
-        border-radius: 14px;
+        border-radius: var(--m3-radius-lg);
         gap: 4px;
         box-sizing: border-box;
       }
       .popup-tab {
         min-width: 0;
+        min-height: 40px;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
         padding: 8px 6px;
-        border-radius: 10px;
+        border-radius: var(--m3-radius-md);
         background: transparent;
         border: none;
         font-family: inherit;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
         font-size: 12px;
         font-weight: 600;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast);
+      }
+      .popup-tab:hover:not(.active-tab) {
+        background: var(--m3-state-hover);
+        color: var(--m3-on-surface);
+      }
+      .popup-tab:active {
+        border-radius: var(--m3-radius-sm);
+        transform: scale(0.96);
       }
       .popup-tab ha-icon {
         --mdc-icon-size: 16px;
       }
       .popup-tab.active-tab {
-        background: var(--primary-color, #3b82f6);
-        color: var(--text-primary-color, #ffffff);
+        background: var(--m3-primary);
+        color: var(--m3-on-primary);
         font-weight: 700;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+        box-shadow: var(--md-sys-elevation-level1, 0 2px 8px rgba(0, 0, 0, 0.18));
       }
 
       .view-container {
@@ -2856,31 +3008,31 @@ export class PassableSafetyCard extends LitElement {
         align-items: center;
         gap: 10px;
         padding: 10px 12px;
-        border-radius: 12px;
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.08));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16));
+        border-radius: var(--m3-radius-md);
+        background: var(--m3-surface);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
       }
       .summary-stat-box.alert {
-        background: rgba(239, 68, 68, 0.12);
-        border-color: rgba(239, 68, 68, 0.4);
+        background: color-mix(in srgb, var(--m3-danger) 12%, var(--m3-surface));
+        border-color: color-mix(in srgb, var(--m3-danger) 42%, transparent);
       }
       .summary-stat-box.warning {
-        background: rgba(245, 158, 11, 0.12);
-        border-color: rgba(245, 158, 11, 0.36);
+        background: color-mix(in srgb, var(--m3-warn) 12%, var(--m3-surface));
+        border-color: color-mix(in srgb, var(--m3-warn) 38%, transparent);
       }
       .stat-icon-box {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
+        width: 34px;
+        height: 34px;
+        border-radius: var(--m3-radius-full);
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        background: var(--card-background-color, #fff);
+        background: var(--m3-surface-high);
       }
-      .stat-icon-box.good { color: #16a34a; }
-      .stat-icon-box.warning { color: #d97706; }
-      .stat-icon-box.alert { color: #ef4444; }
+      .stat-icon-box.good { color: var(--m3-good); background: color-mix(in srgb, var(--m3-good) 14%, transparent); }
+      .stat-icon-box.warning { color: var(--m3-warn); background: color-mix(in srgb, var(--m3-warn) 14%, transparent); }
+      .stat-icon-box.alert { color: var(--m3-danger); background: color-mix(in srgb, var(--m3-danger) 14%, transparent); }
       .stat-icon-box ha-icon { --mdc-icon-size: 18px; }
       .stat-text-area {
         display: flex;
@@ -2890,11 +3042,13 @@ export class PassableSafetyCard extends LitElement {
         font-size: 10.5px;
         font-weight: 700;
         text-transform: uppercase;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
       }
       .stat-value {
         font-size: 13px;
         font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--m3-on-surface);
       }
 
       .section-label-row {
@@ -2908,12 +3062,13 @@ export class PassableSafetyCard extends LitElement {
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.06em;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
       }
       .slots-badge-counter {
         font-size: 12px;
         font-weight: 600;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
+        font-variant-numeric: tabular-nums;
       }
 
       .devices-grid {
@@ -2923,21 +3078,21 @@ export class PassableSafetyCard extends LitElement {
       }
       .detector-card,
       .passable-section-card {
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.08));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16));
-        border-radius: 16px;
+        background: var(--m3-surface);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
+        border-radius: var(--m3-radius-lg);
         padding: 12px 13px;
         display: flex;
         flex-direction: column;
         gap: 9px;
       }
       .detector-card.warning-card {
-        border-color: rgba(245, 158, 11, 0.45);
-        background: rgba(245, 158, 11, 0.08);
+        border-color: color-mix(in srgb, var(--m3-warn) 45%, transparent);
+        background: color-mix(in srgb, var(--m3-warn) 10%, var(--m3-surface));
       }
       .detector-card.danger-card {
-        border-color: rgba(239, 68, 68, 0.55);
-        background: rgba(239, 68, 68, 0.1);
+        border-color: color-mix(in srgb, var(--m3-danger) 55%, transparent);
+        background: color-mix(in srgb, var(--m3-danger) 10%, var(--m3-surface));
       }
       .detector-header {
         display: flex;
@@ -2950,13 +3105,15 @@ export class PassableSafetyCard extends LitElement {
         min-width: 0;
       }
       .detector-name {
+        font-family: var(--ha-font-family-heading, var(--font-family, inherit));
         font-size: 15px;
         font-weight: 700;
         margin: 0;
+        color: var(--m3-on-surface);
       }
       .detector-sub {
         font-size: 11.5px;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
       }
       .header-pills-area {
         display: flex;
@@ -2972,29 +3129,29 @@ export class PassableSafetyCard extends LitElement {
         align-items: center;
         gap: 4px;
         padding: 2px 8px;
-        border-radius: 999px;
+        border-radius: var(--m3-radius-full);
         font-size: 11px;
         font-weight: 700;
       }
       .chip-pill.good, .zone-inline-chip.good, .status-badge.success {
-        background: rgba(34, 197, 94, 0.16);
-        color: #16a34a;
+        background: color-mix(in srgb, var(--m3-good) 16%, transparent);
+        color: var(--m3-good);
       }
       .chip-pill.warning, .zone-inline-chip.warning, .status-badge.warning {
-        background: rgba(245, 158, 11, 0.16);
-        color: #d97706;
+        background: color-mix(in srgb, var(--m3-warn) 16%, transparent);
+        color: var(--m3-warn);
       }
       .chip-pill.critical, .zone-inline-chip.danger, .status-badge.danger {
-        background: rgba(239, 68, 68, 0.18);
-        color: #ef4444;
+        background: color-mix(in srgb, var(--m3-danger) 18%, transparent);
+        color: var(--m3-danger);
       }
       .chip-pill.info, .status-badge.info {
-        background: rgba(14, 165, 233, 0.16);
-        color: #0284c7;
+        background: color-mix(in srgb, var(--m3-info) 16%, transparent);
+        color: var(--m3-info);
       }
       .zone-inline-chip.neutral {
-        background: rgba(128, 128, 128, 0.15);
-        color: var(--secondary-text-color);
+        background: var(--m3-surface-highest);
+        color: var(--m3-on-surface-variant);
       }
       .badge-container {
         display: flex;
@@ -3015,34 +3172,47 @@ export class PassableSafetyCard extends LitElement {
         align-items: center;
         justify-content: center;
         gap: 6px;
-        padding: 8px 10px;
-        border-radius: 10px;
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.22));
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color);
+        min-height: 38px;
+        padding: 8px 12px;
+        border-radius: var(--m3-radius-full);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+        background: var(--m3-surface-high);
+        color: var(--m3-on-surface);
         font-family: inherit;
         font-size: 12.5px;
         font-weight: 700;
         cursor: pointer;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast);
+      }
+      .control-btn:hover {
+        background: var(--m3-surface-highest);
+      }
+      .control-btn:active {
+        border-radius: var(--m3-radius-sm);
+        transform: scale(0.95);
       }
       .control-btn ha-icon { --mdc-icon-size: 16px; }
-      .control-btn.mute ha-icon { color: #d97706; }
-      .control-btn.test ha-icon { color: #0284c7; }
-      .control-btn.drill ha-icon { color: #ef4444; }
+      .control-btn.mute ha-icon { color: var(--m3-warn); }
+      .control-btn.test ha-icon { color: var(--m3-info); }
+      .control-btn.drill ha-icon { color: var(--m3-danger); }
       .control-btn.loading { opacity: 0.5; pointer-events: none; }
 
       .activity-expand-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 6px 10px;
-        border-radius: 10px;
-        background: var(--card-background-color, rgba(128, 128, 128, 0.06));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16));
+        padding: 7px 11px;
+        border-radius: var(--m3-radius-md);
+        background: var(--m3-surface-high);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
         font-size: 11.5px;
         font-weight: 600;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
         cursor: pointer;
+        transition: background var(--m3-effects-fast);
+      }
+      .activity-expand-bar:hover {
+        background: var(--m3-surface-highest);
       }
       .drawer-list, .diag-list {
         display: flex;
@@ -3054,11 +3224,12 @@ export class PassableSafetyCard extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 6px 8px;
-        border-radius: 8px;
-        background: var(--card-background-color, rgba(128, 128, 128, 0.06));
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.12));
+        padding: 8px 10px;
+        border-radius: var(--m3-radius-md);
+        background: var(--m3-surface-high);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
         font-size: 12.5px;
+        color: var(--m3-on-surface);
       }
       .row-text-stack {
         display: flex;
@@ -3067,23 +3238,29 @@ export class PassableSafetyCard extends LitElement {
       }
       .row-text-stack span {
         font-size: 11px;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
       }
       .switch-pill {
-        border: 1px solid var(--divider-color);
-        padding: 4px 12px;
-        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+        padding: 5px 13px;
+        min-height: 30px;
+        border-radius: var(--m3-radius-full);
         font-family: inherit;
-        font-size: 11px;
+        font-size: 11.5px;
         font-weight: 700;
         cursor: pointer;
-        background: var(--secondary-background-color);
-        color: var(--secondary-text-color);
+        background: var(--m3-surface-highest);
+        color: var(--m3-on-surface-variant);
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast);
+      }
+      .switch-pill:active {
+        border-radius: var(--m3-radius-sm);
+        transform: scale(0.95);
       }
       .switch-pill.active {
-        background: var(--primary-color, #3b82f6);
-        border-color: var(--primary-color, #3b82f6);
-        color: var(--text-primary-color, #ffffff);
+        background: var(--m3-primary);
+        border-color: transparent;
+        color: var(--m3-on-primary);
       }
 
       .passable-section-header {
@@ -3093,10 +3270,11 @@ export class PassableSafetyCard extends LitElement {
         gap: 8px;
       }
       .passable-section-title {
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.05em;
+        color: var(--m3-on-surface-variant);
       }
 
       .slider-control {
@@ -3109,14 +3287,16 @@ export class PassableSafetyCard extends LitElement {
         justify-content: space-between;
         font-size: 12.5px;
         font-weight: 600;
+        color: var(--m3-on-surface);
       }
       .slider-val {
-        color: var(--primary-color, #3b82f6);
+        color: var(--m3-primary);
         font-weight: 700;
+        font-variant-numeric: tabular-nums;
       }
       .p-range-input {
         width: 100%;
-        accent-color: var(--primary-color, #3b82f6);
+        accent-color: var(--m3-primary);
         cursor: pointer;
       }
 
@@ -3125,10 +3305,10 @@ export class PassableSafetyCard extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding: 7px 9px;
-        border-radius: 10px;
-        background: var(--card-background-color, #fff);
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.18));
+        padding: 8px 10px;
+        border-radius: var(--m3-radius-md);
+        background: var(--m3-surface-high);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
         font-size: 12.5px;
       }
       .select-row-label {
@@ -3137,6 +3317,7 @@ export class PassableSafetyCard extends LitElement {
         gap: 7px;
         font-weight: 600;
         min-width: 0;
+        color: var(--m3-on-surface);
       }
       .select-wrap {
         position: relative;
@@ -3147,11 +3328,11 @@ export class PassableSafetyCard extends LitElement {
       .passable-select {
         appearance: none;
         -webkit-appearance: none;
-        padding: 6px 28px 6px 10px;
-        border-radius: 9px;
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.22));
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.1));
-        color: var(--primary-text-color);
+        padding: 7px 28px 7px 11px;
+        border-radius: var(--m3-radius-sm);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+        background: var(--m3-surface-highest);
+        color: var(--m3-on-surface);
         font-family: inherit;
         font-size: 12.5px;
         font-weight: 700;
@@ -3163,7 +3344,7 @@ export class PassableSafetyCard extends LitElement {
         position: absolute;
         right: 7px;
         pointer-events: none;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
         --mdc-icon-size: 16px;
       }
 
@@ -3177,99 +3358,158 @@ export class PassableSafetyCard extends LitElement {
         display: flex;
         align-items: center;
         gap: 5px;
-        padding: 5px 8px;
-        border-radius: 8px;
+        padding: 6px 9px;
+        border-radius: var(--m3-radius-sm);
         font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
       }
       .component-test-pill.pass {
-        background: rgba(34, 197, 94, 0.12);
-        color: #16a34a;
+        background: color-mix(in srgb, var(--m3-good) 14%, transparent);
+        color: var(--m3-good);
       }
       .component-test-pill.fail {
-        background: rgba(239, 68, 68, 0.16);
-        color: #ef4444;
+        background: color-mix(in srgb, var(--m3-danger) 16%, transparent);
+        color: var(--m3-danger);
       }
 
-      .tone-good { color: #16a34a; }
-      .tone-warn { color: #d97706; }
-      .tone-danger { color: #ef4444; }
+      .tone-good { color: var(--m3-good); }
+      .tone-warn { color: var(--m3-warn); }
+      .tone-danger { color: var(--m3-danger); }
 
       /* POPUP MODAL OVERLAY & RESPONSIVE SHEET */
+      @keyframes ha-popup-backdrop-fade-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes ha-popup-backdrop-fade-out { from { opacity: 1; } to { opacity: 0; } }
+      @keyframes ha-popup-dialog-in {
+        from { opacity: 0; transform: translateY(20px) scale(0.96); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      @keyframes ha-popup-dialog-out {
+        from { opacity: 1; transform: translateY(0) scale(1); }
+        to { opacity: 0; transform: translateY(12px) scale(0.97); }
+      }
+      @keyframes ha-popup-sheet-in {
+        from { transform: translateY(100%); opacity: 0.5; }
+        to { transform: translateY(0); opacity: 1; }
+      }
+      @keyframes ha-popup-sheet-out {
+        from { transform: translateY(0); opacity: 1; }
+        to { transform: translateY(100%); opacity: 0; }
+      }
+
       .popup-overlay {
         position: fixed;
         inset: 0;
-        background: var(--mdc-dialog-scrim-color, rgba(0, 0, 0, 0.45));
-        backdrop-filter: blur(3px);
+        background-color: var(--mdc-dialog-scrim-color, var(--dialog-backdrop-background, rgba(0, 0, 0, 0.32)));
+        backdrop-filter: var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none));
+        -webkit-backdrop-filter: var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none));
         display: flex;
         align-items: center;
         justify-content: center;
         padding: 16px;
+        box-sizing: border-box;
+        overscroll-behavior: contain;
         z-index: 9999;
+        animation: ha-popup-backdrop-fade-in var(--m3-effects-default) forwards;
+        will-change: opacity;
+      }
+      .popup-overlay.closing {
+        animation: ha-popup-backdrop-fade-out var(--m3-effects-fast) forwards;
       }
       .popup-content {
-        background: var(--ha-card-background, var(--card-background-color, #fff));
-        color: var(--primary-text-color);
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2));
-        border-radius: 24px;
-        width: min(94vw, 540px);
-        max-height: 88vh;
-        padding: 14px 16px 16px;
+        background-color: var(--ha-dialog-surface-background, var(--m3-surface-high));
+        color: var(--m3-on-surface);
+        border: none;
+        border-radius: var(--ha-dialog-border-radius, var(--m3-radius-card));
+        width: 100%;
+        max-width: 540px;
+        max-height: 90vh;
+        padding: 16px 18px 20px;
         display: flex;
         flex-direction: column;
         gap: 10px;
-        box-shadow: 0 20px 48px rgba(0, 0, 0, 0.35);
+        box-shadow: var(--md-sys-elevation-level3, 0 16px 40px rgba(0, 0, 0, 0.35));
         box-sizing: border-box;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        animation: ha-popup-dialog-in var(--m3-spatial-default) forwards;
+        will-change: transform, opacity;
+      }
+      .popup-content.closing {
+        animation: ha-popup-dialog-out var(--m3-effects-fast) forwards;
       }
       .drag-handle { display: none; }
       .popup-header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: flex-start;
         gap: 10px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--m3-outline-variant);
+        flex-shrink: 0;
       }
       .popup-header-left {
         display: flex;
         align-items: center;
         gap: 10px;
         min-width: 0;
+        flex: 1;
       }
       .popup-badge-icon {
         width: 36px;
         height: 36px;
-        border-radius: 10px;
+        border-radius: var(--m3-radius-md);
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
       }
-      .popup-badge-icon.safe { background: rgba(34, 197, 94, 0.16); color: #16a34a; }
-      .popup-badge-icon.warning { background: rgba(245, 158, 11, 0.18); color: #d97706; }
-      .popup-badge-icon.danger { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+      .popup-badge-icon.safe { background: color-mix(in srgb, var(--m3-good) 16%, transparent); color: var(--m3-good); }
+      .popup-badge-icon.warning { background: color-mix(in srgb, var(--m3-warn) 18%, transparent); color: var(--m3-warn); }
+      .popup-badge-icon.danger { background: color-mix(in srgb, var(--m3-danger) 20%, transparent); color: var(--m3-danger); }
       .popup-title-stack h3 {
         margin: 0;
-        font-size: 16px;
-        font-weight: 700;
+        font-family: var(--ha-font-family-heading, var(--font-family, inherit));
+        font-size: var(--md-sys-typescale-title-large-size, 1.15rem);
+        font-weight: var(--md-sys-typescale-emphasized-title-large-weight, 600);
+        line-height: var(--md-sys-typescale-title-large-line-height, 1.3);
+        color: var(--ha-dialog-header-title-color, var(--m3-on-surface));
       }
       .popup-header-sub {
         font-size: 12px;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
+        font-variant-numeric: tabular-nums;
       }
       .close-button {
-        background: none;
+        background: transparent;
         border: none;
-        padding: 6px;
-        border-radius: 50%;
-        color: var(--primary-text-color);
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: var(--m3-radius-full);
+        color: var(--m3-on-surface-variant);
         cursor: pointer;
         display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast);
       }
       .close-button:hover {
-        background: rgba(128, 128, 128, 0.16);
+        background-color: var(--m3-state-hover);
+        color: var(--m3-on-surface);
       }
+      .close-button:active {
+        background-color: var(--m3-state-press);
+        border-radius: var(--m3-radius-md);
+        transform: scale(0.92);
+      }
+      .close-button ha-icon { --mdc-icon-size: 20px; }
       .modal-scroll-area {
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
         max-height: 64vh;
         display: flex;
         flex-direction: column;
@@ -3278,45 +3518,51 @@ export class PassableSafetyCard extends LitElement {
       }
       .thin-scroll::-webkit-scrollbar { width: 5px; }
       .thin-scroll::-webkit-scrollbar-thumb {
-        background: rgba(148, 163, 184, 0.35);
-        border-radius: 999px;
+        background: color-mix(in srgb, var(--m3-on-surface-variant) 35%, transparent);
+        border-radius: var(--m3-radius-full);
       }
 
-      /* CONFIRMATION DIALOG */
+      /* M3 BASIC CONFIRMATION DIALOG */
       .confirm-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.55);
-        backdrop-filter: blur(3px);
+        background-color: var(--mdc-dialog-scrim-color, var(--dialog-backdrop-background, rgba(0, 0, 0, 0.32)));
+        backdrop-filter: var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none));
+        -webkit-backdrop-filter: var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none));
         display: flex;
         align-items: center;
         justify-content: center;
         z-index: 10002;
         padding: 16px;
+        animation: ha-popup-backdrop-fade-in var(--m3-effects-default) forwards;
       }
       .confirm-card {
-        background: var(--ha-card-background, var(--card-background-color, #fff));
-        color: var(--primary-text-color);
-        border: 1px solid var(--divider-color);
-        border-radius: 16px;
-        padding: 18px;
-        max-width: 360px;
+        background-color: var(--ha-dialog-surface-background, var(--m3-surface-high));
+        color: var(--m3-on-surface);
+        border: none;
+        border-radius: var(--ha-dialog-border-radius, var(--m3-radius-card));
+        padding: 24px;
+        max-width: 380px;
         width: 100%;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        box-shadow: var(--md-sys-elevation-level3, 0 16px 40px rgba(0, 0, 0, 0.35));
+        box-sizing: border-box;
+        animation: ha-popup-dialog-in var(--m3-spatial-default) forwards;
       }
       .confirm-header {
         display: flex;
         align-items: center;
-        gap: 8px;
-        font-size: 16px;
-        font-weight: 700;
-        margin-bottom: 10px;
+        gap: 10px;
+        font-family: var(--ha-font-family-heading, var(--font-family, inherit));
+        font-size: var(--md-sys-typescale-headline-small-size, 18px);
+        font-weight: 600;
+        margin-bottom: 12px;
+        color: var(--m3-on-surface);
       }
       .confirm-body {
-        font-size: 13px;
-        color: var(--secondary-text-color);
-        margin-bottom: 16px;
-        line-height: 1.45;
+        font-size: 14px;
+        color: var(--m3-on-surface-variant);
+        margin-bottom: 20px;
+        line-height: 1.5;
       }
       .confirm-actions {
         display: flex;
@@ -3324,43 +3570,71 @@ export class PassableSafetyCard extends LitElement {
         gap: 8px;
       }
       .btn-cancel, .btn-danger {
-        padding: 8px 14px;
-        border-radius: 10px;
+        min-height: 40px;
+        padding: 8px 18px;
+        border-radius: var(--m3-radius-full);
         font-family: inherit;
-        font-size: 13px;
+        font-size: 13.5px;
         font-weight: 700;
         cursor: pointer;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), filter var(--m3-effects-fast);
+      }
+      .btn-cancel:active, .btn-danger:active {
+        border-radius: var(--m3-radius-md);
+        transform: scale(0.95);
       }
       .btn-cancel {
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.14));
-        color: var(--primary-text-color);
-        border: 1px solid var(--divider-color);
+        background: transparent;
+        color: var(--m3-primary);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+      }
+      .btn-cancel:hover {
+        background: var(--m3-state-hover);
       }
       .btn-danger {
-        background: var(--error-color, #ef4444);
-        color: #fff;
+        background: var(--m3-danger);
+        color: var(--m3-on-primary);
         border: none;
+      }
+      .btn-danger:hover {
+        filter: brightness(1.06);
       }
 
       @media (max-width: 768px) {
         .popup-overlay {
           align-items: flex-end;
           padding: 0;
+          overscroll-behavior: contain;
         }
         .popup-content {
           width: 100%;
           max-width: 100%;
-          border-radius: 24px 24px 0 0;
+          border-radius: var(--ha-dialog-border-radius, 28px) var(--ha-dialog-border-radius, 28px) 0 0;
           padding-bottom: max(24px, env(safe-area-inset-bottom, 24px));
+          animation: ha-popup-sheet-in var(--m3-spatial-default) forwards;
+        }
+        .popup-content.closing {
+          animation: ha-popup-sheet-out var(--m3-effects-fast) forwards;
         }
         .drag-handle {
           display: block;
-          width: 36px;
-          height: 5px;
-          background: var(--secondary-text-color, #888);
-          border-radius: 3px;
-          margin: -2px auto 4px;
-          opacity: 0.6;
+          width: 32px;
+          height: 4px;
+          background-color: var(--ha-bottom-sheet-handle-color, var(--m3-on-surface-variant));
+          border-radius: var(--m3-radius-full);
+          margin: -4px auto 12px auto;
+          opacity: 0.4;
+          flex-shrink: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
         }
       }
     `;
@@ -3553,30 +3827,45 @@ export class PassableSafetyCardEditor extends LitElement {
 
   static get styles() {
     return css`
+      :host {
+        font-family: var(--ha-font-family-body, var(--font-family, inherit));
+        --m3-surface: var(--md-sys-color-surface-container, rgba(128, 128, 128, 0.08));
+        --m3-surface-highest: var(--md-sys-color-surface-container-highest, rgba(128, 128, 128, 0.16));
+        --m3-on-surface: var(--md-sys-color-on-surface, var(--primary-text-color));
+        --m3-on-surface-variant: var(--md-sys-color-on-surface-variant, var(--secondary-text-color));
+        --m3-outline-variant: var(--md-sys-color-outline-variant, var(--divider-color, rgba(128, 128, 128, 0.22)));
+        --m3-primary: var(--md-sys-color-primary, var(--primary-color, #03a9f4));
+        --m3-radius-lg: var(--md-sys-shape-corner-large, 16px);
+        --m3-radius-sm: var(--md-sys-shape-corner-small, 8px);
+        --m3-focus-ring: var(--wa-focus-ring, 3px solid var(--md-sys-color-secondary, var(--m3-primary)));
+      }
+      select:focus-visible, summary:focus-visible { outline: var(--m3-focus-ring); outline-offset: 2px; }
       .editor-container {
         display: flex;
         flex-direction: column;
         gap: 10px;
         padding: 8px 0;
+        color: var(--m3-on-surface);
       }
       .section-card {
-        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2));
-        border-radius: 10px;
-        background: var(--secondary-background-color, rgba(128, 128, 128, 0.06));
+        border: 1px solid var(--m3-outline-variant);
+        border-radius: var(--m3-radius-lg);
+        background: var(--m3-surface);
         overflow: hidden;
       }
       .section-header {
-        padding: 11px 14px;
+        padding: 12px 14px;
         font-weight: 700;
         font-size: 13px;
         cursor: pointer;
+        color: var(--m3-on-surface);
       }
       .section-content {
         padding: 12px 14px;
         display: flex;
         flex-direction: column;
         gap: 12px;
-        border-top: 1px solid var(--divider-color, rgba(128, 128, 128, 0.14));
+        border-top: 1px solid var(--m3-outline-variant);
       }
       .grid-2 {
         display: grid;
@@ -3591,14 +3880,14 @@ export class PassableSafetyCardEditor extends LitElement {
       .field-label {
         font-size: 12px;
         font-weight: 600;
-        color: var(--secondary-text-color);
+        color: var(--m3-on-surface-variant);
       }
       .input-select {
-        padding: 8px 10px;
-        border-radius: 8px;
-        border: 1px solid var(--divider-color);
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color);
+        padding: 9px 10px;
+        border-radius: var(--m3-radius-sm);
+        border: 1px solid var(--m3-outline-variant);
+        background: var(--m3-surface-highest);
+        color: var(--m3-on-surface);
         font-family: inherit;
       }
       .toggle-row {
@@ -3607,6 +3896,10 @@ export class PassableSafetyCardEditor extends LitElement {
         justify-content: space-between;
         font-size: 13px;
         font-weight: 500;
+        color: var(--m3-on-surface);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
       }
     `;
   }
