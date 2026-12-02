@@ -1,6 +1,6 @@
 /**
  * Passable Safety Card
- * Version: 2.1.0
+ * Version: 2.2.0
  * GitHub: https://github.com/GBear09/passable-safety-card
  *
  * Passable design-system Smoke & CO Safety Command Center with dynamic auto-discovery
@@ -9,7 +9,7 @@
  * popup and inline "full" Command Center mode (ideal for dashboards or browser_mod popups).
  */
 
-const CARD_VERSION = "2.1.0";
+const CARD_VERSION = "2.2.0";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -1279,6 +1279,7 @@ export class PassableSafetyCard extends LitElement {
                           class="footer-chip warning"
                           @click=${(e) => this._openModal("diagnostics", e)}
                         >
+                          <ha-ripple></ha-ripple>
                           <ha-icon icon="mdi:calendar-alert" style="--mdc-icon-size:13px;"></ha-icon>
                           <span>${summary.expiringSoonList.length} Replace Soon</span>
                         </button>
@@ -1289,6 +1290,7 @@ export class PassableSafetyCard extends LitElement {
                     class="footer-chip"
                     @click=${(e) => this._openModal("diagnostics", e)}
                   >
+                    <ha-ripple></ha-ripple>
                     <ha-icon icon="mdi:heart-pulse" style="--mdc-icon-size:13px;"></ha-icon>
                     <span>Self-Tests</span>
                   </button>
@@ -1299,6 +1301,7 @@ export class PassableSafetyCard extends LitElement {
                           class="footer-chip ${summary.hvacAutoArmed ? "info" : ""}"
                           @click=${(e) => this._toggleEntity(summary.hvacAutoId, e)}
                         >
+                          <ha-ripple></ha-ripple>
                           <ha-icon icon="mdi:fan-off" style="--mdc-icon-size:13px;"></ha-icon>
                           <span>HVAC Cutoff</span>
                         </button>
@@ -1310,6 +1313,7 @@ export class PassableSafetyCard extends LitElement {
                   class="footer-command-link"
                   @click=${(e) => this._openModal("overview", e)}
                 >
+                  <ha-ripple></ha-ripple>
                   Command Center →
                 </button>
               </div>
@@ -1622,12 +1626,12 @@ export class PassableSafetyCard extends LitElement {
           ? html`
               <div class="unit-telemetry-tray" @click=${(e) => e.stopPropagation()}>
                 ${dev.mute_button
-                  ? html`<button class="tray-action-btn" @click=${(e) => this._callButton(dev.mute_button, "Mute", e)}>Mute</button>`
+                  ? html`<button class="tray-action-btn" @click=${(e) => this._callButton(dev.mute_button, "Mute", e)}><ha-ripple></ha-ripple>Mute</button>`
                   : ""}
                 ${dev.test_button
-                  ? html`<button class="tray-action-btn" @click=${(e) => this._callButton(dev.test_button, "Test", e)}>Self-Test</button>`
+                  ? html`<button class="tray-action-btn" @click=${(e) => this._callButton(dev.test_button, "Test", e)}><ha-ripple></ha-ripple>Self-Test</button>`
                   : ""}
-                <button class="tray-action-btn" @click=${(e) => this._handleMoreInfo(dev.smoke_entity || dev.co_entity, e)}>Details</button>
+                <button class="tray-action-btn" @click=${(e) => this._handleMoreInfo(dev.smoke_entity || dev.co_entity, e)}><ha-ripple></ha-ripple>Details</button>
               </div>
             `
           : ""}
@@ -1649,6 +1653,7 @@ export class PassableSafetyCard extends LitElement {
               class="popup-tab ${this._activeTab === t.id ? "active-tab" : ""}"
               @click=${() => this._switchTab(t.id)}
             >
+              <ha-ripple></ha-ripple>
               <ha-icon icon="${t.icon}"></ha-icon>
               <span>${t.label}</span>
             </button>
@@ -2035,24 +2040,32 @@ export class PassableSafetyCard extends LitElement {
 
   _renderSliderControl(label, entityId, stateObj) {
     const val = Math.round(parseFloat(stateObj.state) || 0);
-    const min = stateObj.attributes?.min ?? 0;
-    const max = stateObj.attributes?.max ?? 100;
-    const step = stateObj.attributes?.step ?? 5;
+    const min = Number(stateObj.attributes?.min ?? 0);
+    const max = Number(stateObj.attributes?.max ?? 100);
+    const step = Number(stateObj.attributes?.step ?? 5);
+    const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
     return html`
       <div class="slider-control">
         <div class="slider-header">
           <span>${label}</span>
           <span class="slider-val">${val}%</span>
         </div>
-        <input
-          type="range"
-          class="p-range-input"
-          min="${min}"
-          max="${max}"
-          step="${step}"
-          .value=${String(val)}
-          @change=${(e) => this._setNumber(entityId, e.target.value, e)}
-        />
+        <div class="p-slider-wrap">
+          <div class="p-slider-track">
+            <div class="p-slider-fill" style="width:clamp(0px, calc(${pct}% - 8px), calc(100% - 16px));"></div>
+            <div class="p-slider-handle"></div>
+            <div class="p-slider-rest"></div>
+          </div>
+          <input
+            type="range"
+            class="p-range-input"
+            min="${min}"
+            max="${max}"
+            step="${step}"
+            .value=${String(val)}
+            @change=${(e) => this._setNumber(entityId, e.target.value, e)}
+          />
+        </div>
       </div>
     `;
   }
@@ -2223,6 +2236,7 @@ export class PassableSafetyCard extends LitElement {
               aria-label="Close"
               title="Close"
             >
+              <ha-ripple></ha-ripple>
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
             <div class="popup-header-left">
@@ -2423,22 +2437,23 @@ export class PassableSafetyCard extends LitElement {
 
       .toast {
         position: fixed;
-        top: 18px;
+        bottom: max(18px, env(safe-area-inset-bottom, 18px));
         left: 50%;
-        transform: translateX(-50%) translateY(-14px);
-        background: var(--m3-on-surface);
-        color: var(--m3-surface-low);
-        padding: 8px 16px;
-        border-radius: var(--m3-radius-full);
-        font-size: 12.5px;
-        font-weight: 700;
+        transform: translateX(-50%) translateY(14px);
+        background: var(--md-sys-color-inverse-surface, #313033);
+        color: var(--md-sys-color-inverse-on-surface, #f4eff4);
+        padding: 10px 16px;
+        border-radius: var(--md-sys-shape-corner-extra-small, 4px);
+        font-size: 13px;
+        font-weight: 600;
         pointer-events: none;
         opacity: 0;
         transition: opacity var(--m3-effects-default), transform var(--m3-spatial-fast);
         z-index: 10005;
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
+        max-width: calc(100vw - 32px);
         box-shadow: var(--md-sys-elevation-level3, 0 8px 24px rgba(0, 0, 0, 0.28));
       }
       .toast.show {
@@ -2844,6 +2859,8 @@ export class PassableSafetyCard extends LitElement {
         font-weight: 700;
       }
       .tray-action-btn {
+        position: relative;
+        overflow: hidden;
         padding: 7px 12px;
         min-height: 34px;
         border-radius: var(--m3-radius-full);
@@ -2881,6 +2898,8 @@ export class PassableSafetyCard extends LitElement {
         gap: 6px;
       }
       .footer-chip {
+        position: relative;
+        overflow: hidden;
         display: inline-flex;
         align-items: center;
         gap: 4px;
@@ -2937,13 +2956,14 @@ export class PassableSafetyCard extends LitElement {
       .popup-tabs {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        background: var(--m3-surface);
-        padding: 4px;
-        border-radius: var(--m3-radius-lg);
-        gap: 4px;
+        background: transparent;
+        padding: 0;
+        gap: 2px;
         box-sizing: border-box;
       }
       .popup-tab {
+        position: relative;
+        overflow: hidden;
         min-width: 0;
         min-height: 40px;
         display: flex;
@@ -2951,18 +2971,26 @@ export class PassableSafetyCard extends LitElement {
         justify-content: center;
         gap: 6px;
         padding: 8px 6px;
-        border-radius: var(--m3-radius-md);
-        background: transparent;
-        border: none;
+        border-radius: 6px;
+        background: var(--m3-surface-high);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 45%, transparent);
         font-family: inherit;
         color: var(--m3-on-surface-variant);
         font-size: 12px;
         font-weight: 600;
         cursor: pointer;
-        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast);
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast), border-color var(--m3-effects-fast);
+      }
+      .popup-tab:first-child {
+        border-start-start-radius: var(--m3-radius-full);
+        border-end-start-radius: var(--m3-radius-full);
+      }
+      .popup-tab:last-child {
+        border-start-end-radius: var(--m3-radius-full);
+        border-end-end-radius: var(--m3-radius-full);
       }
       .popup-tab:hover:not(.active-tab) {
-        background: var(--m3-state-hover);
+        background: var(--m3-surface-highest);
         color: var(--m3-on-surface);
       }
       .popup-tab:active {
@@ -2973,7 +3001,9 @@ export class PassableSafetyCard extends LitElement {
         --mdc-icon-size: 16px;
       }
       .popup-tab.active-tab {
+        border-radius: var(--m3-radius-full);
         background: var(--m3-primary);
+        border-color: var(--m3-primary);
         color: var(--m3-on-primary);
         font-weight: 700;
         box-shadow: var(--md-sys-elevation-level1, 0 2px 8px rgba(0, 0, 0, 0.18));
@@ -3165,16 +3195,18 @@ export class PassableSafetyCard extends LitElement {
       .action-btn-row {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
-        gap: 8px;
+        gap: 4px;
       }
       .control-btn {
+        position: relative;
+        overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
         min-height: 38px;
         padding: 8px 12px;
-        border-radius: var(--m3-radius-full);
+        border-radius: 10px;
         border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
         background: var(--m3-surface-high);
         color: var(--m3-on-surface);
@@ -3241,26 +3273,52 @@ export class PassableSafetyCard extends LitElement {
         color: var(--m3-on-surface-variant);
       }
       .switch-pill {
-        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
-        padding: 5px 13px;
-        min-height: 30px;
+        position: relative;
+        width: 52px;
+        height: 32px;
+        padding: 0;
+        border: 2px solid var(--md-sys-color-outline, var(--m3-outline-variant));
         border-radius: var(--m3-radius-full);
-        font-family: inherit;
-        font-size: 11.5px;
-        font-weight: 700;
+        font-size: 0;
+        line-height: 0;
+        color: transparent;
         cursor: pointer;
+        flex-shrink: 0;
+        overflow: hidden;
         background: var(--m3-surface-highest);
-        color: var(--m3-on-surface-variant);
-        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast);
+        transition: background var(--m3-effects-fast), border-color var(--m3-effects-fast);
       }
-      .switch-pill:active {
-        border-radius: var(--m3-radius-sm);
-        transform: scale(0.95);
+      .switch-pill::after {
+        content: "";
+        position: absolute;
+        left: 6px;
+        top: 50%;
+        width: 16px;
+        height: 16px;
+        border-radius: var(--m3-radius-full);
+        background: var(--md-sys-color-outline, var(--m3-on-surface-variant));
+        transform: translateY(-50%);
+        transition: left var(--m3-spatial-fast), width var(--m3-spatial-fast), height var(--m3-spatial-fast), background var(--m3-effects-fast);
+      }
+      .switch-pill:active::after {
+        width: 28px;
+        height: 28px;
+        left: 2px;
       }
       .switch-pill.active {
         background: var(--m3-primary);
-        border-color: transparent;
-        color: var(--m3-on-primary);
+        border-color: var(--m3-primary);
+      }
+      .switch-pill.active::after {
+        width: 24px;
+        height: 24px;
+        left: 22px;
+        background: var(--m3-on-primary);
+      }
+      .switch-pill.active:active::after {
+        width: 28px;
+        height: 28px;
+        left: 18px;
       }
 
       .passable-section-header {
@@ -3294,10 +3352,73 @@ export class PassableSafetyCard extends LitElement {
         font-weight: 700;
         font-variant-numeric: tabular-nums;
       }
-      .p-range-input {
+      .p-slider-wrap {
+        position: relative;
+        height: 36px;
+        display: flex;
+        align-items: center;
+      }
+      .p-slider-wrap:has(.p-range-input:focus-visible) {
+        outline: var(--m3-focus-ring);
+        outline-offset: 2px;
+        border-radius: var(--m3-radius-sm);
+      }
+      .p-slider-track {
+        display: flex;
+        align-items: center;
+        gap: 6px;
         width: 100%;
-        accent-color: var(--m3-primary);
+        height: 16px;
+        background: transparent;
+      }
+      .p-slider-fill {
+        height: 16px;
+        background: var(--m3-primary);
+        border-radius: 8px 2px 2px 8px;
+        flex-shrink: 0;
+        transition: width 0.06s linear;
+      }
+      .p-slider-handle {
+        width: 4px;
+        height: 28px;
+        border-radius: var(--m3-radius-full);
+        background: var(--m3-primary);
+        flex-shrink: 0;
+        transition: width var(--m3-spatial-fast), height var(--m3-spatial-fast);
+      }
+      .p-slider-wrap:has(.p-range-input:active) .p-slider-handle,
+      .p-slider-wrap:active .p-slider-handle {
+        width: 2px;
+        height: 32px;
+      }
+      .p-slider-rest {
+        flex: 1;
+        min-width: 0;
+        height: 16px;
+        border-radius: 2px 8px 8px 2px;
+        background: var(--md-sys-color-secondary-container, var(--m3-secondary-container));
+        position: relative;
+      }
+      .p-slider-rest::after {
+        content: "";
+        position: absolute;
+        right: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 4px;
+        height: 4px;
+        border-radius: var(--m3-radius-full);
+        background: var(--m3-primary);
+      }
+      .p-range-input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
         cursor: pointer;
+        z-index: 2;
       }
 
       .passable-select-row {
@@ -3328,10 +3449,11 @@ export class PassableSafetyCard extends LitElement {
       .passable-select {
         appearance: none;
         -webkit-appearance: none;
+        min-height: 40px;
         padding: 7px 28px 7px 11px;
-        border-radius: var(--m3-radius-sm);
-        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
-        background: var(--m3-surface-highest);
+        border-radius: var(--md-sys-shape-corner-extra-small, 4px);
+        border: 1px solid var(--md-sys-color-outline, var(--m3-outline-variant));
+        background: transparent;
         color: var(--m3-on-surface);
         font-family: inherit;
         font-size: 12.5px;
@@ -3339,6 +3461,11 @@ export class PassableSafetyCard extends LitElement {
         cursor: pointer;
         max-width: 210px;
         text-overflow: ellipsis;
+        transition: border-color var(--m3-effects-fast), outline-color var(--m3-effects-fast);
+      }
+      .passable-select:focus {
+        border-color: var(--m3-primary);
+        outline: 1px solid var(--m3-primary);
       }
       .select-chevron {
         position: absolute;
@@ -3481,6 +3608,8 @@ export class PassableSafetyCard extends LitElement {
         font-variant-numeric: tabular-nums;
       }
       .close-button {
+        position: relative;
+        overflow: hidden;
         background: transparent;
         border: none;
         width: 40px;
@@ -3883,12 +4012,18 @@ export class PassableSafetyCardEditor extends LitElement {
         color: var(--m3-on-surface-variant);
       }
       .input-select {
-        padding: 9px 10px;
-        border-radius: var(--m3-radius-sm);
-        border: 1px solid var(--m3-outline-variant);
-        background: var(--m3-surface-highest);
+        min-height: 44px;
+        padding: 8px 10px;
+        border-radius: var(--md-sys-shape-corner-extra-small, 4px);
+        border: 1px solid var(--md-sys-color-outline, var(--m3-outline-variant));
+        background: transparent;
         color: var(--m3-on-surface);
         font-family: inherit;
+        transition: border-color var(--m3-effects-fast), outline-color var(--m3-effects-fast);
+      }
+      .input-select:focus {
+        border-color: var(--m3-primary);
+        outline: 1px solid var(--m3-primary);
       }
       .toggle-row {
         display: flex;
