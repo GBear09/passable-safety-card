@@ -1,6 +1,6 @@
 /**
  * Passable Safety Card
- * Version: 2.2.1
+ * Version: 2.3.0
  * GitHub: https://github.com/GBear09/passable-safety-card
  *
  * Passable design-system Smoke & CO Safety Command Center with dynamic auto-discovery
@@ -9,7 +9,7 @@
  * popup and inline "full" Command Center mode (ideal for dashboards or browser_mod popups).
  */
 
-const CARD_VERSION = "2.2.1";
+const CARD_VERSION = "2.3.0";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -126,6 +126,7 @@ export class PassableSafetyCard extends LitElement {
       subtitle: "Safety & Life Protection Command Center",
       icon: "mdi:fire-alert",
       display_mode: "summary",
+      detail_mode: "expand",
       layout: "hero",
       summary_grouping: "grouped",
       show_header: false,
@@ -180,6 +181,7 @@ export class PassableSafetyCard extends LitElement {
       throw new Error("Invalid configuration");
     }
     const displayMode = config.display_mode === "summary" ? "summary" : "full";
+    const detailMode = config.detail_mode === "popup" ? "popup" : "expand";
     const defaultShowHeader = displayMode === "full";
     this.config = {
       title: "Smoke & CO Safety Center",
@@ -201,7 +203,11 @@ export class PassableSafetyCard extends LitElement {
       exclude_entities: [],
       devices: [],
       ...config,
+      detail_mode: detailMode,
     };
+    if (detailMode === "popup") {
+      this._expandedTrays = {};
+    }
     this._cachedSafetyData = null;
   }
 
@@ -1190,6 +1196,10 @@ export class PassableSafetyCard extends LitElement {
       ev.stopPropagation();
       ev.preventDefault();
     }
+    if (this.config?.detail_mode === "popup" && this.config?.display_mode === "summary") {
+      this._openModal("overview", ev);
+      return;
+    }
     this._fireHaptic("light");
     this._expandedTrays = {
       ...this._expandedTrays,
@@ -1346,7 +1356,7 @@ export class PassableSafetyCard extends LitElement {
       const hasDanger = nestItems.some((x) => x.tel.tone === "danger");
       const hasWarn = nestItems.some((x) => x.tel.tone === "warning");
       const tileTone = hasDanger ? "state-danger" : hasWarn ? "state-warning" : "state-safe";
-      const trayOpen = Boolean(this._expandedTrays["nest"]);
+      const trayOpen = this.config?.detail_mode !== "popup" && Boolean(this._expandedTrays["nest"]);
 
       tiles.push(html`
         <div
@@ -1454,7 +1464,7 @@ export class PassableSafetyCard extends LitElement {
       const hasDanger = xsenseItems.some((x) => x.tel.tone === "danger") || summary.baseAlarm;
       const hasWarn = xsenseItems.some((x) => x.tel.tone === "warning") || !baseConnected;
       const tileTone = hasDanger ? "state-danger" : hasWarn ? "state-warning" : "state-safe";
-      const trayOpen = Boolean(this._expandedTrays["xsense"]);
+      const trayOpen = this.config?.detail_mode !== "popup" && Boolean(this._expandedTrays["xsense"]);
 
       tiles.push(html`
         <div
@@ -1561,7 +1571,7 @@ export class PassableSafetyCard extends LitElement {
     const layout = this.config?.layout === "rings" ? "rings" : "hero";
     const tileTone =
       tel.tone === "danger" ? "state-danger" : tel.tone === "warning" ? "state-warning" : "state-safe";
-    const trayOpen = Boolean(this._expandedTrays[dev.id]);
+    const trayOpen = this.config?.detail_mode !== "popup" && Boolean(this._expandedTrays[dev.id]);
 
     return html`
       <div class="unit-tile-card ${tileTone}" @click=${() => this._openModal("overview")}>
@@ -3839,6 +3849,7 @@ export class PassableSafetyCardEditor extends LitElement {
     if (!this.hass || !this.config) return html``;
     const c = this.config;
     const displayMode = c.display_mode === "summary" ? "summary" : "full";
+    const detailMode = c.detail_mode === "popup" ? "popup" : "expand";
     const showHeaderChecked =
       c.show_header !== undefined ? c.show_header !== false : displayMode === "full";
 
@@ -3874,17 +3885,31 @@ export class PassableSafetyCardEditor extends LitElement {
               </div>
             </div>
 
-            <div class="field-col">
-              <label class="field-label">Summary Grouping</label>
-              <select
-                class="input-select"
-                .value=${c.summary_grouping === "devices" ? "devices" : "grouped"}
-                .configValue=${"summary_grouping"}
-                @change=${this._valueChanged}
-              >
-                <option value="grouped">Grouped by System (Nest Protect & X-Sense)</option>
-                <option value="devices">Individual Tile per Detector</option>
-              </select>
+            <div class="grid-2">
+              <div class="field-col">
+                <label class="field-label">Summary Grouping</label>
+                <select
+                  class="input-select"
+                  .value=${c.summary_grouping === "devices" ? "devices" : "grouped"}
+                  .configValue=${"summary_grouping"}
+                  @change=${this._valueChanged}
+                >
+                  <option value="grouped">Grouped by System (Nest Protect & X-Sense)</option>
+                  <option value="devices">Individual Tile per Detector</option>
+                </select>
+              </div>
+              <div class="field-col">
+                <label class="field-label">Item Click Behavior</label>
+                <select
+                  class="input-select"
+                  .value=${detailMode}
+                  .configValue=${"detail_mode"}
+                  @change=${this._valueChanged}
+                >
+                  <option value="expand">Expand Inline (Best for Phones)</option>
+                  <option value="popup">Open Popup (Best for Wall Dashboards)</option>
+                </select>
+              </div>
             </div>
 
             <div class="toggle-row">
