@@ -1,15 +1,15 @@
 /**
  * Passable Safety Card
- * Version: 2.3.0
+ * Version: 2.4.0
  * GitHub: https://github.com/GBear09/passable-safety-card
  *
  * Passable design-system Smoke & CO Safety Command Center with dynamic auto-discovery
- * for Google Nest Protect (2nd Gen Wired), X-Sense XP0A-MR detectors, and X-Sense SBS50
- * Base Station. Supports both compact "summary" tiles with a responsive 3-tab Command Center
- * popup and inline "full" Command Center mode (ideal for dashboards or browser_mod popups).
+ * for Google Nest Protect (2nd Gen Wired), X-Sense XP0A-MR detectors (hybrid local MQTT
+ * + cloud fallback), and X-Sense SBS50 Base Station. Supports both compact "summary" tiles
+ * with a responsive 3-tab Command Center popup and inline "full" Command Center mode.
  */
 
-const CARD_VERSION = "2.3.0";
+const CARD_VERSION = "2.4.0";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -669,6 +669,18 @@ export class PassableSafetyCard extends LitElement {
           brightness_select: null,
           component_tests: {},
           switches: [],
+          local_smoke_entity: null,
+          local_co_entity: null,
+          local_co_reading_entity: null,
+          local_online_entity: null,
+          local_battery_health_entity: null,
+          local_end_of_life_entity: null,
+          local_silenced_entity: null,
+          local_self_test_status_entity: null,
+          local_smoke_fault_entity: null,
+          local_co_fault_entity: null,
+          local_mute_button: null,
+          local_test_button: null,
         });
       }
       return devicesMap.get(key);
@@ -701,14 +713,21 @@ export class PassableSafetyCard extends LitElement {
       let key = "";
       let brand = "standard";
       let slug = "";
+      let isXsenseLocal = false;
 
       const xsenseMatch = entityId.match(/^binary_sensor\.(.+)_smoke_co_alarm_status$/);
+      const xsenseLocalMatch = entityId.match(/^binary_sensor\.(.+)_smoke_co_local_(smoke|co)_status$/);
       const nestMatch = entityId.match(/^binary_sensor\.nest_protect_([a-z0-9_]+)_(smoke|co)_status$/);
 
       if (xsenseMatch) {
         slug = xsenseMatch[1];
         key = `${slug}_smoke_co`;
         brand = "x-sense";
+      } else if (xsenseLocalMatch) {
+        slug = xsenseLocalMatch[1];
+        key = `${slug}_smoke_co`;
+        brand = "x-sense";
+        isXsenseLocal = true;
       } else if (nestMatch) {
         slug = nestMatch[1];
         key = `nest_protect_${slug}`;
@@ -730,20 +749,54 @@ export class PassableSafetyCard extends LitElement {
           : `${roomName} Detector`;
 
       const dev = getOrCreateDevice(key, displayName, brand, slug);
-      if (isSmoke && !dev.smoke_entity) dev.smoke_entity = entityId;
-      if (isCO && !dev.co_entity) dev.co_entity = entityId;
+      if (isXsenseLocal) {
+        if (xsenseLocalMatch[2] === "smoke" && !dev.local_smoke_entity) {
+          dev.local_smoke_entity = entityId;
+        }
+        if (xsenseLocalMatch[2] === "co" && !dev.local_co_entity) {
+          dev.local_co_entity = entityId;
+        }
+      } else {
+        if (isSmoke && !dev.smoke_entity) dev.smoke_entity = entityId;
+        if (isCO && !dev.co_entity) dev.co_entity = entityId;
+      }
     }
 
-    // Pass 2: Sibling Entity Mapping (Supports dual-prefix Nest entities too!)
+    // Pass 2: Sibling Entity Mapping (Supports dual-prefix Nest & hybrid X-Sense local/cloud!)
     for (const [entityId] of Object.entries(states)) {
       if (excludeList.includes(entityId)) continue;
       const objId = entityId.split(".")[1] || "";
 
       for (const [key, dev] of devicesMap.entries()) {
-        const matchesDualNest =
-          dev.brand === "nest" &&
-          (entityId.includes(key) || objId.includes(`${dev.slug}_nest_protect_${dev.slug}`));
-        if (!entityId.includes(key) && !matchesDualNest) continue;
+        if (dev.brand === "x-sense") {
+          const localPrefix = `${key}_local_`;
+          if (objId.startsWith(localPrefix)) {
+            const suffix = objId.slice(localPrefix.length);
+            if (entityId.startsWith("button.")) {
+              if (suffix === "mute") dev.local_mute_button = entityId;
+              else if (suffix === "self_test") dev.local_test_button = entityId;
+            } else if (entityId.startsWith("sensor.")) {
+              if (suffix === "co_concentration") dev.local_co_reading_entity = entityId;
+            } else if (entityId.startsWith("binary_sensor.")) {
+              if (suffix === "smoke_status") dev.local_smoke_entity = entityId;
+              else if (suffix === "co_status") dev.local_co_entity = entityId;
+              else if (suffix === "online_status") dev.local_online_entity = entityId;
+              else if (suffix === "battery_status") dev.local_battery_health_entity = entityId;
+              else if (suffix === "end_of_life") dev.local_end_of_life_entity = entityId;
+              else if (suffix === "mute_status") dev.local_silenced_entity = entityId;
+              else if (suffix === "self_test_status") dev.local_self_test_status_entity = entityId;
+              else if (suffix === "smoke_fault_status") dev.local_smoke_fault_entity = entityId;
+              else if (suffix === "co_fault_status") dev.local_co_fault_entity = entityId;
+            }
+            continue;
+          }
+          if (!objId.startsWith(`${key}_`)) continue;
+        } else {
+          const matchesDualNest =
+            dev.brand === "nest" &&
+            (entityId.includes(key) || objId.includes(`${dev.slug}_nest_protect_${dev.slug}`));
+          if (!entityId.includes(key) && !matchesDualNest) continue;
+        }
 
         if (entityId.startsWith("button.")) {
           if (objId.endsWith("_mute") || objId.endsWith("_silence")) dev.mute_button = entityId;
@@ -799,30 +852,47 @@ export class PassableSafetyCard extends LitElement {
       }
     }
 
-    // Pass 3: Discover X-Sense SBS50 Base Station
+    // Pass 3: Discover X-Sense SBS50 Base Station (Cloud + Local MQTT)
     let baseStation = null;
     const hasBaseStationEntities = Object.keys(states).some((id) =>
       id.includes("base_station") && !excludeList.includes(id)
     );
     if (hasBaseStationEntities) {
-      const findBase = (domain, suffix) =>
+      const findBaseCloud = (domain, suffix) =>
         Object.keys(states).find(
-          (id) => id.startsWith(`${domain}.`) && id.includes("base_station") && id.endsWith(suffix)
+          (id) =>
+            id.startsWith(`${domain}.`) &&
+            id.includes("base_station") &&
+            !id.includes("base_station_local") &&
+            id.endsWith(suffix)
+        ) || null;
+      const findBaseLocal = (domain, suffix) =>
+        Object.keys(states).find(
+          (id) =>
+            id.startsWith(`${domain}.`) &&
+            id.includes("base_station_local") &&
+            id.endsWith(suffix)
         ) || null;
       baseStation = {
         name: "X-Sense Base Station",
         model: "SBS50",
-        connected: findBase("binary_sensor", "_connected"),
-        alarm_status: findBase("binary_sensor", "_alarm_status"),
-        drill_active: findBase("binary_sensor", "_alarm_drill_active"),
-        alarm_volume: findBase("number", "_alarm_volume"),
-        voice_volume: findBase("number", "_voice_volume"),
-        alarm_tone: findBase("select", "_alarm_tone"),
-        led_brightness: findBase("select", "_led_brightness"),
-        wifi_signal: findBase("sensor", "_wi_fi_signal_strength"),
-        ssid: findBase("sensor", "_ssid"),
-        ip_address: findBase("sensor", "_ip_address"),
-        security_mode: findBase("sensor", "_security_mode"),
+        connected: findBaseCloud("binary_sensor", "_connected"),
+        alarm_status: findBaseCloud("binary_sensor", "_alarm_status"),
+        drill_active: findBaseCloud("binary_sensor", "_alarm_drill_active"),
+        alarm_volume: findBaseCloud("number", "_alarm_volume"),
+        voice_volume: findBaseCloud("number", "_voice_volume"),
+        alarm_tone: findBaseCloud("select", "_alarm_tone"),
+        led_brightness: findBaseCloud("select", "_led_brightness"),
+        wifi_signal: findBaseCloud("sensor", "_wi_fi_signal_strength"),
+        ssid: findBaseCloud("sensor", "_ssid"),
+        ip_address: findBaseCloud("sensor", "_ip_address"),
+        security_mode: findBaseCloud("sensor", "_security_mode"),
+        local_connected: findBaseLocal("binary_sensor", "_online_status"),
+        local_wifi_signal: findBaseLocal("sensor", "_wi_fi_signal_strength"),
+        local_ssid: findBaseLocal("sensor", "_wi_fi_ssid"),
+        local_ip_address: findBaseLocal("sensor", "_ip_address"),
+        local_fire_drill: findBaseLocal("siren", "_fire_drill"),
+        local_fire_drill_duration: findBaseLocal("select", "_fire_drill_duration"),
       };
     }
 
@@ -835,6 +905,94 @@ export class PassableSafetyCard extends LitElement {
     this._cachedConfig = this.config;
     this._cachedStateCount = stateCount;
     return this._cachedSafetyData;
+  }
+
+  _isValidState(stateObj) {
+    return Boolean(stateObj && !["unavailable", "unknown"].includes(stateObj.state));
+  }
+
+  _getBaseStationTelemetry(base) {
+    if (!base) {
+      return {
+        isConnected: true,
+        isAlarm: false,
+        isDrill: false,
+        transportMode: null,
+        localConnected: false,
+        cloudConnected: false,
+        ssid: null,
+        wifiSignal: null,
+        ipAddress: null,
+        primaryEntity: null,
+      };
+    }
+    const states = this.hass?.states || {};
+    const st = (id) => (id ? states[id] : null);
+
+    const localConnObj = st(base.local_connected);
+    const cloudConnObj = st(base.connected);
+    const localConnected = localConnObj ? localConnObj.state === "on" : null;
+    const cloudConnected = cloudConnObj ? cloudConnObj.state === "on" : null;
+
+    let isConnected = true;
+    if (base.local_connected && base.connected) {
+      isConnected = Boolean(localConnected || cloudConnected);
+    } else if (base.local_connected) {
+      isConnected = Boolean(localConnected);
+    } else if (base.connected) {
+      isConnected = Boolean(cloudConnected);
+    }
+
+    const transportMode = base.local_connected
+      ? localConnected
+        ? "local"
+        : cloudConnected
+        ? "cloud"
+        : "offline"
+      : null;
+
+    const localSsidObj = st(base.local_ssid);
+    const cloudSsidObj = st(base.ssid);
+    const ssid = this._isValidState(localSsidObj)
+      ? localSsidObj.state
+      : this._isValidState(cloudSsidObj)
+      ? cloudSsidObj.state
+      : null;
+
+    const localWifiObj = st(base.local_wifi_signal);
+    const cloudWifiObj = st(base.wifi_signal);
+    const wifiSignal = this._isValidState(localWifiObj)
+      ? localWifiObj.state
+      : this._isValidState(cloudWifiObj)
+      ? cloudWifiObj.state
+      : null;
+
+    const localIpObj = st(base.local_ip_address);
+    const cloudIpObj = st(base.ip_address);
+    const ipAddress = this._isValidState(localIpObj)
+      ? localIpObj.state
+      : this._isValidState(cloudIpObj)
+      ? cloudIpObj.state
+      : null;
+
+    const isDrill =
+      st(base.local_fire_drill)?.state === "on" || st(base.drill_active)?.state === "on";
+    const isAlarm = st(base.alarm_status)?.state === "on";
+
+    return {
+      isConnected,
+      isAlarm,
+      isDrill,
+      transportMode,
+      localConnected: Boolean(localConnected),
+      cloudConnected: Boolean(cloudConnected),
+      ssid,
+      wifiSignal,
+      ipAddress,
+      primaryEntity: this._isValidState(localConnObj)
+        ? base.local_connected
+        : base.connected || base.local_connected,
+    };
   }
 
   _getDeviceTelemetry(dev) {
@@ -856,26 +1014,85 @@ export class PassableSafetyCard extends LitElement {
     const heatObj = st(dev.heat_entity);
     const replaceByObj = st(dev.replace_by_sensor);
 
+    const localOnlineObj = st(dev.local_online_entity);
+    const localSmokeObj = st(dev.local_smoke_entity);
+    const localCoObj = st(dev.local_co_entity);
+    const localCoReadObj = st(dev.local_co_reading_entity);
+    const localBatHealthObj = st(dev.local_battery_health_entity);
+    const localEolObj = st(dev.local_end_of_life_entity);
+    const localSilencedObj = st(dev.local_silenced_entity);
+    const localSelfTestObj = st(dev.local_self_test_status_entity);
+    const localSmokeFaultObj = st(dev.local_smoke_fault_entity);
+    const localCoFaultObj = st(dev.local_co_fault_entity);
+
+    const hasLocal = Boolean(
+      dev.local_online_entity || dev.local_smoke_entity || dev.local_co_entity
+    );
+    const isLocalOnline = localOnlineObj
+      ? localOnlineObj.state === "on"
+      : this._isValidState(localSmokeObj) || this._isValidState(localCoObj);
+    const isCloudOnline =
+      this._isValidState(smokeObj) || this._isValidState(batObj) || this._isValidState(coReadObj);
+    const transportMode =
+      dev.brand === "x-sense" && hasLocal
+        ? isLocalOnline
+          ? "local"
+          : isCloudOnline
+          ? "cloud"
+          : "offline"
+        : null;
+
     const smokeStateStr = String(smokeStateObj?.state || "").toLowerCase();
     const coStateStr = String(coStateObj?.state || "").toLowerCase();
 
-    const isSmokeEmergency =
-      smokeObj?.state === "on" || smokeObj?.state === "smoke" || smokeStateStr === "emergency";
-    const isSmokeHeadsUp = !isSmokeEmergency && smokeStateStr === "heads_up";
+    const localCoNum =
+      this._isValidState(localCoReadObj) && !isNaN(parseFloat(localCoReadObj.state))
+        ? parseFloat(localCoReadObj.state)
+        : null;
+    const cloudCoNum =
+      this._isValidState(coReadObj) && !isNaN(parseFloat(coReadObj.state))
+        ? parseFloat(coReadObj.state)
+        : null;
+    const coPpm = localCoNum !== null ? localCoNum : cloudCoNum;
+    const activeCoReadEntity =
+      localCoNum !== null ? dev.local_co_reading_entity : dev.co_reading_entity || dev.local_co_reading_entity;
 
-    const coPpm = coReadObj && !isNaN(parseFloat(coReadObj.state)) ? parseFloat(coReadObj.state) : null;
+    const localSmokeOn = localSmokeObj?.state === "on";
+    const localCoOn = localCoObj?.state === "on";
+
     const isCoEmergency =
+      localCoOn ||
       coObj?.state === "on" ||
       coObj?.state === "carbon_monoxide" ||
       coStateStr === "emergency" ||
       (coPpm !== null && coPpm >= 30);
     const isCoHeadsUp = !isCoEmergency && coStateStr === "heads_up";
 
+    const cloudCombinedSmoke =
+      smokeObj?.state === "on" &&
+      !(this._isValidState(localSmokeObj) && localSmokeObj.state === "off" && isCoEmergency);
+    const isSmokeEmergency =
+      localSmokeOn ||
+      (dev.brand === "x-sense"
+        ? cloudCombinedSmoke
+        : smokeObj?.state === "on" || smokeObj?.state === "smoke" || smokeStateStr === "emergency");
+    const isSmokeHeadsUp = !isSmokeEmergency && smokeStateStr === "heads_up";
+
     const isHeatAlert = heatObj?.state === "on";
-    const isSilenced = silencedObj?.state === "on";
+    const isSilenced = this._isValidState(localSilencedObj)
+      ? localSilencedObj.state === "on"
+      : silencedObj?.state === "on";
     const isTampered = removedObj?.state === "on";
-    const isOffline = onlineObj ? onlineObj.state === "off" : false;
-    const isEol = eolObj?.state === "on";
+    const isOffline =
+      dev.brand === "x-sense" && hasLocal
+        ? localOnlineObj?.state === "off" || (!isLocalOnline && !isCloudOnline)
+        : onlineObj
+        ? onlineObj.state === "off"
+        : false;
+    const isEol = localEolObj?.state === "on" || eolObj?.state === "on";
+    const isSmokeFault = localSmokeFaultObj?.state === "on";
+    const isCoFault = localCoFaultObj?.state === "on";
+    const isSelfTestProblem = localSelfTestObj?.state === "on";
 
     const isWired = linePowerObj ? true : false;
     const isLinePowerOn = linePowerObj ? linePowerObj.state === "on" : false;
@@ -887,6 +1104,7 @@ export class PassableSafetyCard extends LitElement {
         : null;
     const isBatteryLow =
       (batteryPct !== null && batteryPct <= 20) ||
+      localBatHealthObj?.state === "on" ||
       (batHealthObj && ["on", "problem", "low"].includes(batHealthObj.state));
 
     const replaceDays = replaceByObj ? daysUntilDate(replaceByObj.state) : null;
@@ -902,6 +1120,21 @@ export class PassableSafetyCard extends LitElement {
       (id) => id.endsWith("_pathlight") && st(id)?.state === "on"
     );
 
+    const activeMuteButton =
+      isLocalOnline && dev.local_mute_button && st(dev.local_mute_button)?.state !== "unavailable"
+        ? dev.local_mute_button
+        : dev.mute_button || dev.local_mute_button;
+    const activeTestButton =
+      isLocalOnline && dev.local_test_button && st(dev.local_test_button)?.state !== "unavailable"
+        ? dev.local_test_button
+        : dev.test_button || dev.local_test_button;
+    const activeSmokeEntity = this._isValidState(localSmokeObj)
+      ? dev.local_smoke_entity
+      : dev.smoke_alarm_state_entity || dev.smoke_entity || dev.local_smoke_entity;
+    const activeCoEntity = this._isValidState(localCoObj)
+      ? dev.local_co_entity
+      : activeCoReadEntity || dev.co_entity || dev.local_co_entity;
+
     let tone = "safe";
     if (isSmokeEmergency || isCoEmergency || isHeatAlert || isTampered || isExpired) {
       tone = "danger";
@@ -911,6 +1144,9 @@ export class PassableSafetyCard extends LitElement {
       isBatteryLow ||
       isOnBatteryBackup ||
       isOffline ||
+      isSmokeFault ||
+      isCoFault ||
+      isSelfTestProblem ||
       isExpiringSoon ||
       failedTests.length > 0
     ) {
@@ -928,6 +1164,17 @@ export class PassableSafetyCard extends LitElement {
       isTampered,
       isOffline,
       isEol,
+      isSmokeFault,
+      isCoFault,
+      isSelfTestProblem,
+      hasLocal,
+      isLocalOnline,
+      transportMode,
+      activeMuteButton,
+      activeTestButton,
+      activeSmokeEntity,
+      activeCoEntity,
+      activeCoReadEntity,
       isWired,
       isLinePowerOn,
       isOnBatteryBackup,
@@ -956,6 +1203,9 @@ export class PassableSafetyCard extends LitElement {
     let powerLostCount = devTels.filter((x) => x.tel.isOnBatteryBackup).length;
     let tamperCount = devTels.filter((x) => x.tel.isTampered).length;
     let offlineCount = devTels.filter((x) => x.tel.isOffline).length;
+    let faultCount = devTels.filter(
+      (x) => x.tel.isSmokeFault || x.tel.isCoFault || x.tel.isSelfTestProblem
+    ).length;
     let expiringSoonList = devTels.filter((x) => x.tel.isExpiringSoon || x.tel.isExpired);
 
     const smokeGlobal = states[agg.smoke_status || "binary_sensor.home_smoke_status"];
@@ -968,9 +1218,10 @@ export class PassableSafetyCard extends LitElement {
     if (batGlobal?.state === "on") lowBattery = Math.max(lowBattery, 1);
 
     const base = topology.baseStation;
-    const baseConnected = base?.connected ? states[base.connected]?.state === "on" : true;
-    const baseAlarm = base?.alarm_status ? states[base.alarm_status]?.state === "on" : false;
-    const baseDrill = base?.drill_active ? states[base.drill_active]?.state === "on" : false;
+    const baseTel = this._getBaseStationTelemetry(base);
+    const baseConnected = baseTel.isConnected;
+    const baseAlarm = baseTel.isAlarm;
+    const baseDrill = baseTel.isDrill;
 
     const hvacAutoId =
       this.config?.hvac_shutoff_automation || "automation.smoke_or_co_detected_turn_off_hvac";
@@ -999,6 +1250,7 @@ export class PassableSafetyCard extends LitElement {
       powerLostCount > 0 ||
       lowBattery > 0 ||
       offlineCount > 0 ||
+      faultCount > 0 ||
       !baseConnected ||
       expiringSoonList.length > 0
     ) {
@@ -1008,6 +1260,7 @@ export class PassableSafetyCard extends LitElement {
       else if (lowBattery > 0) headline = `${lowBattery} Low Battery`;
       else if (!baseConnected) headline = "Base Station Offline";
       else if (offlineCount > 0) headline = `${offlineCount} Detector Offline`;
+      else if (faultCount > 0) headline = `${faultCount} Sensor Fault`;
       else headline = `${expiringSoonList.length} Replace Soon`;
     }
 
@@ -1020,7 +1273,9 @@ export class PassableSafetyCard extends LitElement {
       powerLostCount,
       tamperCount,
       offlineCount,
+      faultCount,
       expiringSoonList,
+      baseTel,
       baseConnected,
       baseAlarm,
       baseDrill,
@@ -1179,6 +1434,44 @@ export class PassableSafetyCard extends LitElement {
       };
     } else {
       this._callButton(dev.drill_button, "Alarm Drill");
+    }
+  }
+
+  async _callSiren(entityId, turnOn, actionName) {
+    if (!this.hass || !entityId) return;
+    this._fireHaptic("medium");
+    this._actionLoading = { ...this._actionLoading, [entityId]: true };
+    try {
+      await this.hass.callService("siren", turnOn ? "turn_on" : "turn_off", {
+        entity_id: entityId,
+      });
+      this._showToast(`${actionName} command sent`);
+    } catch (e) {
+      console.error(`Failed to trigger ${actionName} on ${entityId}`, e);
+      this._showToast(`Failed: ${actionName}`);
+    } finally {
+      setTimeout(() => {
+        this._actionLoading = { ...this._actionLoading, [entityId]: false };
+      }, 800);
+    }
+  }
+
+  _handleBaseFireDrill(ev, base) {
+    if (ev) ev.stopPropagation();
+    if (!base?.local_fire_drill) return;
+    const isRunning = this.hass?.states?.[base.local_fire_drill]?.state === "on";
+    if (isRunning) {
+      this._callSiren(base.local_fire_drill, false, "Stop Fire Drill");
+      return;
+    }
+    if (this.config.confirm_drills !== false) {
+      this._confirmDialog = {
+        title: "Sound Fire Drill?",
+        message: `Trigger local fire drill on ${base.name}? All linked X-Sense alarms will sound.`,
+        action: () => this._callSiren(base.local_fire_drill, true, "Fire Drill"),
+      };
+    } else {
+      this._callSiren(base.local_fire_drill, true, "Fire Drill");
     }
   }
 
@@ -1453,9 +1746,10 @@ export class PassableSafetyCard extends LitElement {
 
     if (xsenseItems.length > 0 || topology.baseStation) {
       const base = topology.baseStation;
-      const baseConnected = base?.connected ? states[base.connected]?.state === "on" : true;
+      const baseTel = summary.baseTel;
+      const baseConnected = summary.baseConnected;
       const alarmVol = base?.alarm_volume ? states[base.alarm_volume]?.state : null;
-      const wifiDbm = base?.wifi_signal ? states[base.wifi_signal]?.state : null;
+      const wifiDbm = baseTel.wifiSignal;
       const maxCo = xsenseItems.reduce((mx, x) => (x.tel.coPpm !== null ? Math.max(mx, x.tel.coPpm) : mx), 0);
       const minBat = xsenseItems.reduce(
         (m, x) => (x.tel.batteryPct !== null ? Math.min(m, x.tel.batteryPct) : m),
@@ -1485,6 +1779,11 @@ export class PassableSafetyCard extends LitElement {
                   ${base
                     ? html`<span class="zone-inline-chip ${baseConnected ? "good" : "warning"}">
                         ${baseConnected ? "Hub Online" : "Hub Offline"}
+                      </span>`
+                    : ""}
+                  ${baseTel.transportMode && baseTel.transportMode !== "offline"
+                    ? html`<span class="zone-inline-chip ${baseTel.transportMode === "local" ? "good" : "neutral"}">
+                        ${baseTel.transportMode === "local" ? "Local" : "Cloud"}
                       </span>`
                     : ""}
                   ${wifiDbm !== null
@@ -1540,10 +1839,10 @@ export class PassableSafetyCard extends LitElement {
                 <div class="unit-telemetry-tray" @click=${(e) => e.stopPropagation()}>
                   ${xsenseItems.map(
                     ({ dev, tel }) => html`
-                      <div class="telemetry-mini-card" @click=${(e) => this._handleMoreInfo(dev.smoke_entity, e)}>
+                      <div class="telemetry-mini-card" @click=${(e) => this._handleMoreInfo(tel.activeSmokeEntity || dev.smoke_entity, e)}>
                         <span class="t-mini-label">${dev.room}</span>
                         <span class="t-mini-val ${tel.tone === "safe" ? "tone-good" : "tone-warn"}">
-                          ${tel.coPpm ?? 0} ppm · ${tel.batteryPct ?? "--"}%
+                          ${tel.coPpm ?? 0} ppm · ${tel.batteryPct !== null ? `${tel.batteryPct}%` : tel.isLocalOnline ? "Local" : "--"}
                         </span>
                       </div>
                     `
@@ -1591,6 +1890,11 @@ export class PassableSafetyCard extends LitElement {
                     </span>`
                   : ""}
                 ${tel.isSilenced ? html`<span class="zone-inline-chip warning">Muted</span>` : ""}
+                ${tel.transportMode && tel.transportMode !== "offline"
+                  ? html`<span class="zone-inline-chip ${tel.transportMode === "local" ? "good" : "warning"}">
+                      ${tel.transportMode === "local" ? "Local" : "Cloud"}
+                    </span>`
+                  : ""}
                 ${tel.isExpiringSoon || tel.isExpired
                   ? html`<span class="zone-inline-chip ${tel.isExpired ? "danger" : "warning"}">
                       ${tel.isExpired ? "Expired" : `Exp ${tel.replaceDays}d`}
@@ -1635,13 +1939,13 @@ export class PassableSafetyCard extends LitElement {
         ${trayOpen
           ? html`
               <div class="unit-telemetry-tray" @click=${(e) => e.stopPropagation()}>
-                ${dev.mute_button
-                  ? html`<button class="tray-action-btn" @click=${(e) => this._callButton(dev.mute_button, "Mute", e)}><ha-ripple></ha-ripple>Mute</button>`
+                ${tel.activeMuteButton
+                  ? html`<button class="tray-action-btn" @click=${(e) => this._callButton(tel.activeMuteButton, "Mute", e)}><ha-ripple></ha-ripple>Mute</button>`
                   : ""}
-                ${dev.test_button
-                  ? html`<button class="tray-action-btn" @click=${(e) => this._callButton(dev.test_button, "Test", e)}><ha-ripple></ha-ripple>Self-Test</button>`
+                ${tel.activeTestButton
+                  ? html`<button class="tray-action-btn" @click=${(e) => this._callButton(tel.activeTestButton, "Test", e)}><ha-ripple></ha-ripple>Self-Test</button>`
                   : ""}
-                <button class="tray-action-btn" @click=${(e) => this._handleMoreInfo(dev.smoke_entity || dev.co_entity, e)}><ha-ripple></ha-ripple>Details</button>
+                <button class="tray-action-btn" @click=${(e) => this._handleMoreInfo(tel.activeSmokeEntity || dev.smoke_entity || dev.co_entity, e)}><ha-ripple></ha-ripple>Details</button>
               </div>
             `
           : ""}
@@ -1743,17 +2047,22 @@ export class PassableSafetyCard extends LitElement {
       ${base
         ? html`
             <div class="detector-card ${!summary.baseConnected ? "warning-card" : ""}">
-              <div class="detector-header" @click=${(e) => this._handleMoreInfo(base.connected, e)}>
+              <div class="detector-header" @click=${(e) => this._handleMoreInfo(summary.baseTel.primaryEntity || base.connected, e)}>
                 ${this._renderBaseStationSvg(summary.baseConnected, summary.baseAlarm, 40)}
                 <div class="detector-title-wrap">
                   <h3 class="detector-name">${base.name} (${base.model})</h3>
                   <span class="detector-sub">
-                    ${base.ssid && states[base.ssid] ? `Wi-Fi: ${states[base.ssid].state}` : "Wireless Bridge"}
-                    ${base.wifi_signal && states[base.wifi_signal] ? ` • ${states[base.wifi_signal].state} dBm` : ""}
-                    ${base.ip_address && states[base.ip_address] ? ` • ${states[base.ip_address].state}` : ""}
+                    ${summary.baseTel.ssid ? `Wi-Fi: ${summary.baseTel.ssid}` : "Wireless Bridge"}
+                    ${summary.baseTel.wifiSignal !== null ? ` • ${summary.baseTel.wifiSignal} dBm` : ""}
+                    ${summary.baseTel.ipAddress ? ` • ${summary.baseTel.ipAddress}` : ""}
                   </span>
                 </div>
                 <div class="header-pills-area">
+                  ${summary.baseTel.transportMode && summary.baseTel.transportMode !== "offline"
+                    ? html`<span class="chip-pill ${summary.baseTel.transportMode === "local" ? "info" : "warning"}">
+                        ${summary.baseTel.transportMode === "local" ? "Local" : "Cloud"}
+                      </span>`
+                    : ""}
                   <span class="chip-pill ${summary.baseConnected ? "good" : "critical"}">
                     ${summary.baseConnected ? "Connected" : "Offline"}
                   </span>
@@ -1783,7 +2092,7 @@ export class PassableSafetyCard extends LitElement {
 
     return html`
       <div class="detector-card ${cardCls}">
-        <div class="detector-header" @click=${(e) => this._handleMoreInfo(dev.smoke_entity || dev.co_entity, e)}>
+        <div class="detector-header" @click=${(e) => this._handleMoreInfo(tel.activeSmokeEntity || dev.smoke_entity || dev.co_entity, e)}>
           ${dev.brand === "nest"
             ? this._renderNestProtectSvg(tel, 42)
             : this._renderXsenseDetectorSvg(
@@ -1803,6 +2112,11 @@ export class PassableSafetyCard extends LitElement {
           </div>
 
           <div class="header-pills-area">
+            ${tel.transportMode && tel.transportMode !== "offline"
+              ? html`<span class="chip-pill ${tel.transportMode === "local" ? "info" : "warning"}">
+                  ${tel.transportMode === "local" ? "Local" : "Cloud"}
+                </span>`
+              : ""}
             ${tel.isOffline ? html`<span class="chip-pill critical">Offline</span>` : ""}
             ${tel.isSilenced ? html`<span class="chip-pill warning">Hushed</span>` : ""}
             ${tel.isWired
@@ -1823,7 +2137,7 @@ export class PassableSafetyCard extends LitElement {
         <div class="badge-container">
           <span
             class="status-badge ${tel.isSmokeEmergency ? "danger" : tel.isSmokeHeadsUp ? "warning" : "success"}"
-            @click=${(e) => this._handleMoreInfo(dev.smoke_alarm_state_entity || dev.smoke_entity, e)}
+            @click=${(e) => this._handleMoreInfo(tel.activeSmokeEntity || dev.smoke_alarm_state_entity || dev.smoke_entity, e)}
           >
             <ha-icon icon="${tel.isSmokeEmergency ? "mdi:fire" : "mdi:smoke-detector"}" style="--mdc-icon-size:13px;"></ha-icon>
             ${tel.isSmokeEmergency ? "Smoke Emergency" : tel.isSmokeHeadsUp ? "Smoke Heads-Up" : "Smoke Clear"}
@@ -1831,7 +2145,7 @@ export class PassableSafetyCard extends LitElement {
 
           <span
             class="status-badge ${tel.isCoEmergency ? "danger" : tel.isCoHeadsUp ? "warning" : "success"}"
-            @click=${(e) => this._handleMoreInfo(dev.co_reading_entity || dev.co_entity, e)}
+            @click=${(e) => this._handleMoreInfo(tel.activeCoEntity || dev.co_reading_entity || dev.co_entity, e)}
           >
             <ha-icon icon="mdi:molecule-co" style="--mdc-icon-size:13px;"></ha-icon>
             ${tel.isCoEmergency
@@ -1840,6 +2154,16 @@ export class PassableSafetyCard extends LitElement {
               ? `CO: ${tel.coPpm} ppm`
               : "CO Clear"}
           </span>
+
+          ${tel.isSmokeFault
+            ? html`<span class="status-badge warning" @click=${(e) => this._handleMoreInfo(dev.local_smoke_fault_entity, e)}>Smoke Sensor Fault</span>`
+            : ""}
+          ${tel.isCoFault
+            ? html`<span class="status-badge warning" @click=${(e) => this._handleMoreInfo(dev.local_co_fault_entity, e)}>CO Sensor Fault</span>`
+            : ""}
+          ${tel.isSelfTestProblem
+            ? html`<span class="status-badge warning" @click=${(e) => this._handleMoreInfo(dev.local_self_test_status_entity, e)}>Self-Test Issue</span>`
+            : ""}
 
           ${tel.isTampered
             ? html`<span class="status-badge danger">Removed from Base!</span>`
@@ -1860,25 +2184,25 @@ export class PassableSafetyCard extends LitElement {
             : ""}
         </div>
 
-        ${dev.mute_button || dev.test_button || dev.drill_button
+        ${tel.activeMuteButton || tel.activeTestButton || dev.drill_button
           ? html`
               <div class="action-btn-row">
-                ${dev.mute_button
+                ${tel.activeMuteButton
                   ? html`
                       <button
-                        class="control-btn mute ${this._actionLoading[dev.mute_button] ? "loading" : ""}"
-                        @click=${(e) => this._callButton(dev.mute_button, "Mute", e)}
+                        class="control-btn mute ${this._actionLoading[tel.activeMuteButton] ? "loading" : ""}"
+                        @click=${(e) => this._callButton(tel.activeMuteButton, "Mute", e)}
                       >
                         <ha-icon icon="mdi:volume-off"></ha-icon>
                         <span>Mute</span>
                       </button>
                     `
                   : ""}
-                ${dev.test_button
+                ${tel.activeTestButton
                   ? html`
                       <button
-                        class="control-btn test ${this._actionLoading[dev.test_button] ? "loading" : ""}"
-                        @click=${(e) => this._callButton(dev.test_button, "Device Test", e)}
+                        class="control-btn test ${this._actionLoading[tel.activeTestButton] ? "loading" : ""}"
+                        @click=${(e) => this._callButton(tel.activeTestButton, "Device Test", e)}
                       >
                         <ha-icon icon="mdi:bell-ring-outline"></ha-icon>
                         <span>Test</span>
@@ -1995,6 +2319,23 @@ export class PassableSafetyCard extends LitElement {
                 : ""}
               ${base.led_brightness && states[base.led_brightness]
                 ? this._renderSelectChips("Hub LED Brightness", base.led_brightness, states[base.led_brightness], "Level ")
+                : ""}
+              ${base.local_fire_drill_duration && states[base.local_fire_drill_duration]
+                ? this._renderSelectChips("Fire Drill Duration", base.local_fire_drill_duration, states[base.local_fire_drill_duration])
+                : ""}
+              ${base.local_fire_drill && states[base.local_fire_drill]
+                ? html`
+                    <div class="action-btn-row">
+                      <button
+                        type="button"
+                        class="control-btn drill ${this._actionLoading[base.local_fire_drill] ? "loading" : ""}"
+                        @click=${(e) => this._handleBaseFireDrill(e, base)}
+                      >
+                        <ha-icon icon="${summary.baseDrill ? "mdi:stop-circle-outline" : "mdi:alarm-light-outline"}"></ha-icon>
+                        <span>${summary.baseDrill ? "Stop Fire Drill" : "Sound Fire Drill"}</span>
+                      </button>
+                    </div>
+                  `
                 : ""}
             </div>
           `
@@ -2147,6 +2488,48 @@ export class PassableSafetyCard extends LitElement {
           </div>
 
           <div class="diag-list">
+            ${dev.brand === "x-sense" && tel.hasLocal
+              ? html`
+                  <div class="diag-row" @click=${(e) => this._handleMoreInfo(dev.local_online_entity || dev.local_smoke_entity, e)}>
+                    <span>Connection</span>
+                    <strong class="${tel.transportMode === "local" ? "tone-good" : tel.transportMode === "cloud" ? "tone-warn" : "tone-danger"}">
+                      ${tel.transportMode === "local" ? "Local MQTT (Primary)" : tel.transportMode === "cloud" ? "Cloud Fallback" : "Offline"}
+                    </strong>
+                  </div>
+                  ${dev.local_online_entity && states[dev.local_online_entity]
+                    ? html`<div class="diag-row" @click=${(e) => this._handleMoreInfo(dev.local_online_entity, e)}>
+                        <span>Local Sensor Link</span>
+                        <strong class="${tel.isLocalOnline ? "tone-good" : "tone-danger"}">
+                          ${tel.isLocalOnline ? "Online" : "Offline"}
+                        </strong>
+                      </div>`
+                    : ""}
+                  ${dev.local_smoke_fault_entity && states[dev.local_smoke_fault_entity]
+                    ? html`<div class="diag-row" @click=${(e) => this._handleMoreInfo(dev.local_smoke_fault_entity, e)}>
+                        <span>Smoke Sensor</span>
+                        <strong class="${tel.isSmokeFault ? "tone-warn" : "tone-good"}">
+                          ${tel.isSmokeFault ? "Fault" : "Healthy"}
+                        </strong>
+                      </div>`
+                    : ""}
+                  ${dev.local_co_fault_entity && states[dev.local_co_fault_entity]
+                    ? html`<div class="diag-row" @click=${(e) => this._handleMoreInfo(dev.local_co_fault_entity, e)}>
+                        <span>CO Sensor</span>
+                        <strong class="${tel.isCoFault ? "tone-warn" : "tone-good"}">
+                          ${tel.isCoFault ? "Fault" : "Healthy"}
+                        </strong>
+                      </div>`
+                    : ""}
+                  ${dev.local_self_test_status_entity && this._isValidState(states[dev.local_self_test_status_entity])
+                    ? html`<div class="diag-row" @click=${(e) => this._handleMoreInfo(dev.local_self_test_status_entity, e)}>
+                        <span>Self-Test Status</span>
+                        <strong class="${tel.isSelfTestProblem ? "tone-warn" : "tone-good"}">
+                          ${tel.isSelfTestProblem ? "Issue" : "Passed"}
+                        </strong>
+                      </div>`
+                    : ""}
+                `
+              : ""}
             ${dev.line_power_entity && states[dev.line_power_entity]
               ? html`<div class="diag-row" @click=${(e) => this._handleMoreInfo(dev.line_power_entity, e)}>
                   <span>AC Mains Power</span>

@@ -5,6 +5,13 @@ All notable changes to **Passable Safety Card** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-07
+
+### Added
+- **Hybrid X-Sense Local MQTT + Cloud Auto-Discovery**: Automatically merges `*_smoke_co_local_*` and `base_station_local_*` MQTT entities into the matching X-Sense detector and SBS50 Base Station tiles with zero dashboard YAML changes.
+- **Local-First Priority with Cloud Fallback**: Uses local MQTT first for smoke/CO alarms (OR'd fail-safe with cloud), CO ppm, online status, faults, end-of-life, Mute, and Self-Test, while falling back to cloud entities if local goes offline and preserving cloud-only battery %, RF signal, LED, and audio controls.
+- **SBS50 Local Fire Drill Controls & Diagnostics**: Added local Fire Drill duration selector and Sound/Stop Fire Drill button under Controls & Audio (with M3 confirmation dialog), plus Connection, Local Sensor Link, Smoke Sensor, CO Sensor, and Self-Test Status rows in Diagnostics and `Local` / `Cloud` transport pills.
+
 ## [2.1.0] - 2026-12-01
 
 ### Changed
