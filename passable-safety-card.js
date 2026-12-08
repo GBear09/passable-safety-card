@@ -9,7 +9,7 @@
  * with a responsive 3-tab Command Center popup and inline "full" Command Center mode.
  */
 
-const CARD_VERSION = "2.5.0";
+const CARD_VERSION = "2.5.1";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -230,7 +230,7 @@ export class PassableSafetyCard extends LitElement {
     const badgeCls = badgeTop
       ? (badgeTop.cls === "danger" ? "danger" : (badgeTop.cls === "warning" ? "warning" : "info"))
       : "neutral";
-    const badgeTitle = sorted.map((ch) => ch.label).join(" â€¢ ");
+    const badgeTitle = sorted.map((ch) => ch.label).join(" • ");
     const badgeText = alertOnly.length > 1 ? String(alertOnly.length) : "!";
 
     const iconBadge = badgeTop && alertLayout === "badge"
@@ -1284,7 +1284,7 @@ export class PassableSafetyCard extends LitElement {
     }, null);
 
     let overallTone = "safe";
-    let headline = `All Clear Â· ${topology.devices.length} Detectors`;
+    let headline = `All Clear · ${topology.devices.length} Detectors`;
     if (activeSmoke > 0 || activeCO > 0 || alertGlobal?.state === "on" || baseAlarm || tamperCount > 0) {
       overallTone = "danger";
       headline =
@@ -1585,7 +1585,7 @@ export class PassableSafetyCard extends LitElement {
                   <span class="summary-status-label">${summary.headline}</span>
                   ${summary.hvacAutoObj
                     ? html`
-                        <span class="summary-sep">â€¢</span>
+                        <span class="summary-sep">•</span>
                         <span class="summary-meta-pill ${summary.hvacAutoArmed ? "armed" : "off"}">
                           <ha-icon icon="mdi:hvac-off"></ha-icon>
                           <span>HVAC Cutoff ${summary.hvacAutoArmed ? "Armed" : "Off"}</span>
@@ -1667,7 +1667,7 @@ export class PassableSafetyCard extends LitElement {
                   @click=${(e) => this._openModal("overview", e)}
                 >
                   <ha-ripple></ha-ripple>
-                  Command Center â†’
+                  Command Center →
                 </button>
               </div>
             `
@@ -1738,8 +1738,8 @@ export class PassableSafetyCard extends LitElement {
                   ${nestAlertUI.titleChips}
                 </div>
                 <div class="unit-subtitle-row">
-                  <span class="sub-truncate">${onlineCount}/${nestItems.length} Online â€¢ Smoke & CO Clear</span>
-                  <span class="summary-sep">â€¢</span>
+                  <span class="sub-truncate">${onlineCount}/${nestItems.length} Online • Smoke & CO Clear</span>
+                  <span class="summary-sep">•</span>
                   <button
                     type="button"
                     class="inline-tray-btn ${trayOpen ? "open" : ""}"
@@ -1792,7 +1792,7 @@ export class PassableSafetyCard extends LitElement {
                       >
                         <span class="t-mini-label">${dev.room}</span>
                         <span class="t-mini-val ${tel.tone === "danger" ? "tone-danger" : tel.tone === "warning" ? "tone-warn" : "tone-good"}">
-                          ${tel.batteryPct !== null ? `${tel.batteryPct}%` : "OK"}${tel.isWired ? (tel.isLinePowerOn ? " Â· AC" : " Â· NO AC") : ""}
+                          ${tel.batteryPct !== null ? `${tel.batteryPct}%` : "OK"}${tel.isWired ? (tel.isLinePowerOn ? " · AC" : " · NO AC") : ""}
                         </span>
                         ${tel.replaceDays !== null && tel.replaceDays <= 180
                           ? html`<span class="t-mini-sub tone-warn">Exp ${tel.replaceDays}d</span>`
@@ -1871,9 +1871,9 @@ export class PassableSafetyCard extends LitElement {
                 </div>
                 <div class="unit-subtitle-row">
                   <span class="sub-truncate">
-                    ${xsenseItems.map((x) => x.dev.room).join(", ")}${alarmVol ? ` â€¢ Vol ${Math.round(parseFloat(alarmVol))}%` : ""}
+                    ${xsenseItems.map((x) => x.dev.room).join(", ")}${alarmVol ? ` • Vol ${Math.round(parseFloat(alarmVol))}%` : ""}
                   </span>
-                  <span class="summary-sep">â€¢</span>
+                  <span class="summary-sep">•</span>
                   <button
                     type="button"
                     class="inline-tray-btn ${trayOpen ? "open" : ""}"
@@ -1923,7 +1923,7 @@ export class PassableSafetyCard extends LitElement {
                       <div class="telemetry-mini-card" @click=${(e) => this._handleMoreInfo(tel.activeSmokeEntity || dev.smoke_entity, e)}>
                         <span class="t-mini-label">${dev.room}</span>
                         <span class="t-mini-val ${tel.tone === "safe" ? "tone-good" : "tone-warn"}">
-                          ${tel.coPpm ?? 0} ppm Â· ${tel.batteryPct !== null ? `${tel.batteryPct}%` : tel.isLocalOnline ? "Local" : "--"}
+                          ${tel.coPpm ?? 0} ppm · ${tel.batteryPct !== null ? `${tel.batteryPct}%` : tel.isLocalOnline ? "Local" : "--"}
                         </span>
                       </div>
                     `
@@ -2001,9 +2001,9 @@ export class PassableSafetyCard extends LitElement {
               <div class="unit-subtitle-row">
                 <span class="sub-truncate">
                   ${tel.isSmokeEmergency ? "SMOKE" : tel.isCoEmergency ? "CO ALARM" : "Smoke & CO Clear"}
-                  ${tel.coPpm !== null ? ` â€¢ ${tel.coPpm} ppm` : ""}
+                  ${tel.coPpm !== null ? ` • ${tel.coPpm} ppm` : ""}
                 </span>
-                <span class="summary-sep">â€¢</span>
+                <span class="summary-sep">•</span>
                 <button
                   type="button"
                   class="inline-tray-btn ${trayOpen ? "open" : ""}"
@@ -2152,8 +2152,8 @@ export class PassableSafetyCard extends LitElement {
                   <h3 class="detector-name">${base.name} (${base.model})</h3>
                   <span class="detector-sub">
                     ${summary.baseTel.ssid ? `Wi-Fi: ${summary.baseTel.ssid}` : "Wireless Bridge"}
-                    ${summary.baseTel.wifiSignal !== null ? ` â€¢ ${summary.baseTel.wifiSignal} dBm` : ""}
-                    ${summary.baseTel.ipAddress ? ` â€¢ ${summary.baseTel.ipAddress}` : ""}
+                    ${summary.baseTel.wifiSignal !== null ? ` • ${summary.baseTel.wifiSignal} dBm` : ""}
+                    ${summary.baseTel.ipAddress ? ` • ${summary.baseTel.ipAddress}` : ""}
                   </span>
                 </div>
                 <div class="header-pills-area">
@@ -2765,7 +2765,7 @@ export class PassableSafetyCard extends LitElement {
     const title = this.config.title || "Smoke & CO Safety Center";
     const subtitle =
       this.config.subtitle ||
-      `${topology.devices.length} Monitored Detectors${topology.baseStation ? " â€¢ Base Hub Online" : ""}`;
+      `${topology.devices.length} Monitored Detectors${topology.baseStation ? " • Base Hub Online" : ""}`;
 
     return html`
       <ha-card>

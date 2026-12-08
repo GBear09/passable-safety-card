@@ -5,6 +5,11 @@ All notable changes to **Passable Safety Card** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.1] - 2026-12-07
+
+### Fixed
+- **UTF-8 Character Encoding**: Restored clean UTF-8 symbols (degree signs, bullets, dashes, arrows, and icons) after a double-encoding regression in the previous release.
+
 ## [2.5.0] - 2026-12-07
 
 ### Changed
@@ -23,9 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Material 3 Expressive (M3E) Design Overhaul**:
   - Added full `--m3-*` Material 3 Expressive surface, accent, shape, spring motion, state-layer, and focus-ring token system in `:host` with Home Assistant theme fallbacks.
   - Upgraded `ha-card`, summary strip, detector cards, telemetry cards, and section cards to M3 surface container hierarchy (`--m3-surface-low` / `--m3-surface` / `--m3-surface-high` / `--m3-surface-highest`) and harmonized Nest Protect & X-Sense semantic tones via `color-mix()`.
-  - Moved the Command Center modal `.close-button` (`40Ã—40px` circle) to the leading left side of `.popup-header`, unified the dialog/sheet surface (`--m3-surface-high`, `28px` radius, `--md-sys-elevation-level3`, no border), replaced hardcoded scrim blur, and added missing `@keyframes ha-popup-*` and `.closing` rules for desktop dialogs and mobile bottom sheets (`28px 28px 0 0` with `32Ã—4px` drag handle).
+  - Moved the Command Center modal `.close-button` (`40×40px` circle) to the leading left side of `.popup-header`, unified the dialog/sheet surface (`--m3-surface-high`, `28px` radius, `--md-sys-elevation-level3`, no border), replaced hardcoded scrim blur, and added missing `@keyframes ha-popup-*` and `.closing` rules for desktop dialogs and mobile bottom sheets (`28px 28px 0 0` with `32×4px` drag handle).
   - Upgraded `.confirm-card` drill confirmation to an M3 Basic Dialog (`28px` radius, `--m3-surface-high`, pill Cancel / Sound Drill buttons, no hardcoded blur).
-  - Added expressive `:active` corner-radius morphing (`9999px` â†’ `8px`/`12px`) across buttons, pills, chips, tabs, and switches, upgraded `28px` circle buttons to `34px`, added `getGridOptions()`, `:focus-visible` focus rings, `@media (prefers-reduced-motion: reduce)`, and M3 token styling in the Visual Editor.
+  - Added expressive `:active` corner-radius morphing (`9999px` → `8px`/`12px`) across buttons, pills, chips, tabs, and switches, upgraded `28px` circle buttons to `34px`, added `getGridOptions()`, `:focus-visible` focus rings, `@media (prefers-reduced-motion: reduce)`, and M3 token styling in the Visual Editor.
 
 ## [2.0.1] - 2026-11-26
 
