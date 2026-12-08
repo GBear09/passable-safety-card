@@ -9,7 +9,7 @@
  * with a responsive 3-tab Command Center popup and inline "full" Command Center mode.
  */
 
-const CARD_VERSION = "2.4.0";
+const CARD_VERSION = "2.5.0";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -127,6 +127,7 @@ export class PassableSafetyCard extends LitElement {
       icon: "mdi:fire-alert",
       display_mode: "summary",
       detail_mode: "expand",
+      alert_layout: "auto",
       layout: "hero",
       summary_grouping: "grouped",
       show_header: false,
@@ -182,6 +183,8 @@ export class PassableSafetyCard extends LitElement {
     }
     const displayMode = config.display_mode === "summary" ? "summary" : "full";
     const detailMode = config.detail_mode === "popup" ? "popup" : "expand";
+    const rawAlertLayout = String(config.alert_layout || "auto").toLowerCase();
+    const alertLayout = ["auto", "strip", "compact", "badge"].includes(rawAlertLayout) ? rawAlertLayout : "auto";
     const defaultShowHeader = displayMode === "full";
     this.config = {
       title: "Smoke & CO Safety Center",
@@ -204,11 +207,58 @@ export class PassableSafetyCard extends LitElement {
       devices: [],
       ...config,
       detail_mode: detailMode,
+      alert_layout: alertLayout,
     };
     if (detailMode === "popup") {
       this._expandedTrays = {};
     }
     this._cachedSafetyData = null;
+  }
+
+  _resolveAlertLayout() {
+    const mode = String(this.config?.alert_layout || "auto").toLowerCase();
+    if (mode === "strip" || mode === "compact" || mode === "badge") return mode;
+    return this.config?.detail_mode === "popup" ? "compact" : "strip";
+  }
+
+  _renderUnitAlertUI(chips) {
+    const sorted = [...(chips || [])].sort((a, b) => (b.severity || 0) - (a.severity || 0));
+    const alertLayout = this._resolveAlertLayout();
+    const topChip = sorted[0] || null;
+    const alertOnly = sorted.filter((ch) => (ch.severity || 0) >= 2);
+    const badgeTop = alertOnly[0] || null;
+    const badgeCls = badgeTop
+      ? (badgeTop.cls === "danger" ? "danger" : (badgeTop.cls === "warning" ? "warning" : "info"))
+      : "neutral";
+    const badgeTitle = sorted.map((ch) => ch.label).join(" â€¢ ");
+    const badgeText = alertOnly.length > 1 ? String(alertOnly.length) : "!";
+
+    const iconBadge = badgeTop && alertLayout === "badge"
+      ? html`<span class="icon-corner-badge ${badgeCls}" title="${badgeTitle}">${badgeText}</span>`
+      : badgeTop && alertLayout === "compact"
+      ? html`<span class="icon-corner-badge narrow-fallback ${badgeCls}" title="${badgeTitle}">${badgeText}</span>`
+      : "";
+
+    const titleChips = alertLayout === "compact" && topChip
+      ? html`
+          <span class="zone-inline-chip ${topChip.cls} compact-inline" title="${topChip.label}">
+            ${topChip.shortLabel || topChip.label}
+          </span>
+          ${sorted.length > 1
+            ? html`<span class="zone-inline-chip neutral compact-inline" title="${badgeTitle}">+${sorted.length - 1}</span>`
+            : ""}
+        `
+      : "";
+
+    const stripHtml = alertLayout === "strip" && sorted.length > 0
+      ? html`
+          <div class="unit-alert-strip" @click=${(e) => e.stopPropagation()}>
+            ${sorted.map((ch) => html`<span class="zone-inline-chip ${ch.cls}" title="${ch.label}">${ch.label}</span>`)}
+          </div>
+        `
+      : "";
+
+    return { iconBadge, titleChips, stripHtml };
   }
 
   getCardSize() {
@@ -1234,7 +1284,7 @@ export class PassableSafetyCard extends LitElement {
     }, null);
 
     let overallTone = "safe";
-    let headline = `All Clear · ${topology.devices.length} Detectors`;
+    let headline = `All Clear Â· ${topology.devices.length} Detectors`;
     if (activeSmoke > 0 || activeCO > 0 || alertGlobal?.state === "on" || baseAlarm || tamperCount > 0) {
       overallTone = "danger";
       headline =
@@ -1535,7 +1585,7 @@ export class PassableSafetyCard extends LitElement {
                   <span class="summary-status-label">${summary.headline}</span>
                   ${summary.hvacAutoObj
                     ? html`
-                        <span class="summary-sep">•</span>
+                        <span class="summary-sep">â€¢</span>
                         <span class="summary-meta-pill ${summary.hvacAutoArmed ? "armed" : "off"}">
                           <ha-icon icon="mdi:hvac-off"></ha-icon>
                           <span>HVAC Cutoff ${summary.hvacAutoArmed ? "Armed" : "Off"}</span>
@@ -1617,7 +1667,7 @@ export class PassableSafetyCard extends LitElement {
                   @click=${(e) => this._openModal("overview", e)}
                 >
                   <ha-ripple></ha-ripple>
-                  Command Center →
+                  Command Center â†’
                 </button>
               </div>
             `
@@ -1651,6 +1701,25 @@ export class PassableSafetyCard extends LitElement {
       const tileTone = hasDanger ? "state-danger" : hasWarn ? "state-warning" : "state-safe";
       const trayOpen = this.config?.detail_mode !== "popup" && Boolean(this._expandedTrays["nest"]);
 
+      const nestChips = [];
+      if (wiredCount > 0) {
+        nestChips.push({
+          severity: acOkCount === wiredCount ? 0 : 2,
+          cls: acOkCount === wiredCount ? "good" : "warning",
+          label: acOkCount === wiredCount ? "120V AC" : `${wiredCount - acOkCount} No AC`,
+          shortLabel: acOkCount === wiredCount ? "120V" : "No AC",
+        });
+      }
+      if (expiring.length > 0) {
+        nestChips.push({
+          severity: 2,
+          cls: "warning",
+          label: `Replace ${expiring[0].dev.room} (${formatDateShort(expiring[0].tel.replaceByDate)})`,
+          shortLabel: `Exp ${formatDateShort(expiring[0].tel.replaceByDate)}`,
+        });
+      }
+      const nestAlertUI = this._renderUnitAlertUI(nestChips);
+
       tiles.push(html`
         <div
           class="unit-tile-card ${tileTone}"
@@ -1661,24 +1730,16 @@ export class PassableSafetyCard extends LitElement {
             <div class="unit-tile-identity">
               <div class="model-thumb-box">
                 ${this._renderNestProtectSvg(nestItems[0].tel, 36)}
+                ${nestAlertUI.iconBadge}
               </div>
               <div class="unit-title-stack">
                 <div class="unit-title-row">
                   <h3 class="unit-title">Nest Protect (${nestItems.length})</h3>
-                  ${wiredCount > 0
-                    ? html`<span class="zone-inline-chip ${acOkCount === wiredCount ? "good" : "warning"}">
-                        ${acOkCount === wiredCount ? "120V AC" : `${wiredCount - acOkCount} No AC`}
-                      </span>`
-                    : ""}
-                  ${expiring.length > 0
-                    ? html`<span class="zone-inline-chip warning">
-                        Replace ${expiring[0].dev.room} (${formatDateShort(expiring[0].tel.replaceByDate)})
-                      </span>`
-                    : ""}
+                  ${nestAlertUI.titleChips}
                 </div>
                 <div class="unit-subtitle-row">
-                  <span class="sub-truncate">${onlineCount}/${nestItems.length} Online • Smoke & CO Clear</span>
-                  <span class="summary-sep">•</span>
+                  <span class="sub-truncate">${onlineCount}/${nestItems.length} Online â€¢ Smoke & CO Clear</span>
+                  <span class="summary-sep">â€¢</span>
                   <button
                     type="button"
                     class="inline-tray-btn ${trayOpen ? "open" : ""}"
@@ -1718,6 +1779,8 @@ export class PassableSafetyCard extends LitElement {
                 `}
           </div>
 
+          ${nestAlertUI.stripHtml}
+
           ${trayOpen
             ? html`
                 <div class="unit-telemetry-tray" @click=${(e) => e.stopPropagation()}>
@@ -1729,7 +1792,7 @@ export class PassableSafetyCard extends LitElement {
                       >
                         <span class="t-mini-label">${dev.room}</span>
                         <span class="t-mini-val ${tel.tone === "danger" ? "tone-danger" : tel.tone === "warning" ? "tone-warn" : "tone-good"}">
-                          ${tel.batteryPct !== null ? `${tel.batteryPct}%` : "OK"}${tel.isWired ? (tel.isLinePowerOn ? " · AC" : " · NO AC") : ""}
+                          ${tel.batteryPct !== null ? `${tel.batteryPct}%` : "OK"}${tel.isWired ? (tel.isLinePowerOn ? " Â· AC" : " Â· NO AC") : ""}
                         </span>
                         ${tel.replaceDays !== null && tel.replaceDays <= 180
                           ? html`<span class="t-mini-sub tone-warn">Exp ${tel.replaceDays}d</span>`
@@ -1760,6 +1823,33 @@ export class PassableSafetyCard extends LitElement {
       const tileTone = hasDanger ? "state-danger" : hasWarn ? "state-warning" : "state-safe";
       const trayOpen = this.config?.detail_mode !== "popup" && Boolean(this._expandedTrays["xsense"]);
 
+      const xsenseChips = [];
+      if (base) {
+        xsenseChips.push({
+          severity: baseConnected ? 0 : 2,
+          cls: baseConnected ? "good" : "warning",
+          label: baseConnected ? "Hub Online" : "Hub Offline",
+          shortLabel: baseConnected ? "Online" : "Offline",
+        });
+      }
+      if (baseTel.transportMode && baseTel.transportMode !== "offline") {
+        xsenseChips.push({
+          severity: baseTel.transportMode === "local" ? 0 : 1,
+          cls: baseTel.transportMode === "local" ? "good" : "neutral",
+          label: baseTel.transportMode === "local" ? "Local" : "Cloud",
+          shortLabel: baseTel.transportMode === "local" ? "Local" : "Cloud",
+        });
+      }
+      if (wifiDbm !== null) {
+        xsenseChips.push({
+          severity: 0,
+          cls: "neutral",
+          label: `${wifiDbm} dBm`,
+          shortLabel: `${wifiDbm}dBm`,
+        });
+      }
+      const xsenseAlertUI = this._renderUnitAlertUI(xsenseChips);
+
       tiles.push(html`
         <div
           class="unit-tile-card ${tileTone}"
@@ -1772,29 +1862,18 @@ export class PassableSafetyCard extends LitElement {
                 ${xsenseItems.length > 0
                   ? this._renderXsenseDetectorSvg(xsenseItems[0].tel, true, 36)
                   : this._renderBaseStationSvg(baseConnected, summary.baseAlarm, 36)}
+                ${xsenseAlertUI.iconBadge}
               </div>
               <div class="unit-title-stack">
                 <div class="unit-title-row">
                   <h3 class="unit-title">X-Sense System (${xsenseItems.length}${base ? " + Hub" : ""})</h3>
-                  ${base
-                    ? html`<span class="zone-inline-chip ${baseConnected ? "good" : "warning"}">
-                        ${baseConnected ? "Hub Online" : "Hub Offline"}
-                      </span>`
-                    : ""}
-                  ${baseTel.transportMode && baseTel.transportMode !== "offline"
-                    ? html`<span class="zone-inline-chip ${baseTel.transportMode === "local" ? "good" : "neutral"}">
-                        ${baseTel.transportMode === "local" ? "Local" : "Cloud"}
-                      </span>`
-                    : ""}
-                  ${wifiDbm !== null
-                    ? html`<span class="zone-inline-chip neutral">${wifiDbm} dBm</span>`
-                    : ""}
+                  ${xsenseAlertUI.titleChips}
                 </div>
                 <div class="unit-subtitle-row">
                   <span class="sub-truncate">
-                    ${xsenseItems.map((x) => x.dev.room).join(", ")}${alarmVol ? ` • Vol ${Math.round(parseFloat(alarmVol))}%` : ""}
+                    ${xsenseItems.map((x) => x.dev.room).join(", ")}${alarmVol ? ` â€¢ Vol ${Math.round(parseFloat(alarmVol))}%` : ""}
                   </span>
-                  <span class="summary-sep">•</span>
+                  <span class="summary-sep">â€¢</span>
                   <button
                     type="button"
                     class="inline-tray-btn ${trayOpen ? "open" : ""}"
@@ -1834,6 +1913,8 @@ export class PassableSafetyCard extends LitElement {
                 `}
           </div>
 
+          ${xsenseAlertUI.stripHtml}
+
           ${trayOpen
             ? html`
                 <div class="unit-telemetry-tray" @click=${(e) => e.stopPropagation()}>
@@ -1842,7 +1923,7 @@ export class PassableSafetyCard extends LitElement {
                       <div class="telemetry-mini-card" @click=${(e) => this._handleMoreInfo(tel.activeSmokeEntity || dev.smoke_entity, e)}>
                         <span class="t-mini-label">${dev.room}</span>
                         <span class="t-mini-val ${tel.tone === "safe" ? "tone-good" : "tone-warn"}">
-                          ${tel.coPpm ?? 0} ppm · ${tel.batteryPct !== null ? `${tel.batteryPct}%` : tel.isLocalOnline ? "Local" : "--"}
+                          ${tel.coPpm ?? 0} ppm Â· ${tel.batteryPct !== null ? `${tel.batteryPct}%` : tel.isLocalOnline ? "Local" : "--"}
                         </span>
                       </div>
                     `
@@ -1872,6 +1953,36 @@ export class PassableSafetyCard extends LitElement {
       tel.tone === "danger" ? "state-danger" : tel.tone === "warning" ? "state-warning" : "state-safe";
     const trayOpen = this.config?.detail_mode !== "popup" && Boolean(this._expandedTrays[dev.id]);
 
+    const detChips = [];
+    if (tel.isWired) {
+      detChips.push({
+        severity: tel.isLinePowerOn ? 0 : 2,
+        cls: tel.isLinePowerOn ? "good" : "warning",
+        label: tel.isLinePowerOn ? "AC" : "Battery",
+        shortLabel: tel.isLinePowerOn ? "AC" : "Batt",
+      });
+    }
+    if (tel.isSilenced) {
+      detChips.push({ severity: 2, cls: "warning", label: "Muted", shortLabel: "Muted" });
+    }
+    if (tel.transportMode && tel.transportMode !== "offline") {
+      detChips.push({
+        severity: tel.transportMode === "local" ? 0 : 1,
+        cls: tel.transportMode === "local" ? "good" : "warning",
+        label: tel.transportMode === "local" ? "Local" : "Cloud",
+        shortLabel: tel.transportMode === "local" ? "Local" : "Cloud",
+      });
+    }
+    if (tel.isExpiringSoon || tel.isExpired) {
+      detChips.push({
+        severity: tel.isExpired ? 3 : 2,
+        cls: tel.isExpired ? "danger" : "warning",
+        label: tel.isExpired ? "Expired" : `Exp ${tel.replaceDays}d`,
+        shortLabel: tel.isExpired ? "Exp" : `${tel.replaceDays}d`,
+      });
+    }
+    const detAlertUI = this._renderUnitAlertUI(detChips);
+
     return html`
       <div class="unit-tile-card ${tileTone}" @click=${() => this._openModal("overview")}>
         <div class="unit-tile-header">
@@ -1880,33 +1991,19 @@ export class PassableSafetyCard extends LitElement {
               ${dev.brand === "nest"
                 ? this._renderNestProtectSvg(tel, 36)
                 : this._renderXsenseDetectorSvg(tel, true, 36)}
+              ${detAlertUI.iconBadge}
             </div>
             <div class="unit-title-stack">
               <div class="unit-title-row">
                 <h3 class="unit-title">${dev.name}</h3>
-                ${tel.isWired
-                  ? html`<span class="zone-inline-chip ${tel.isLinePowerOn ? "good" : "warning"}">
-                      ${tel.isLinePowerOn ? "AC" : "Battery"}
-                    </span>`
-                  : ""}
-                ${tel.isSilenced ? html`<span class="zone-inline-chip warning">Muted</span>` : ""}
-                ${tel.transportMode && tel.transportMode !== "offline"
-                  ? html`<span class="zone-inline-chip ${tel.transportMode === "local" ? "good" : "warning"}">
-                      ${tel.transportMode === "local" ? "Local" : "Cloud"}
-                    </span>`
-                  : ""}
-                ${tel.isExpiringSoon || tel.isExpired
-                  ? html`<span class="zone-inline-chip ${tel.isExpired ? "danger" : "warning"}">
-                      ${tel.isExpired ? "Expired" : `Exp ${tel.replaceDays}d`}
-                    </span>`
-                  : ""}
+                ${detAlertUI.titleChips}
               </div>
               <div class="unit-subtitle-row">
                 <span class="sub-truncate">
                   ${tel.isSmokeEmergency ? "SMOKE" : tel.isCoEmergency ? "CO ALARM" : "Smoke & CO Clear"}
-                  ${tel.coPpm !== null ? ` • ${tel.coPpm} ppm` : ""}
+                  ${tel.coPpm !== null ? ` â€¢ ${tel.coPpm} ppm` : ""}
                 </span>
-                <span class="summary-sep">•</span>
+                <span class="summary-sep">â€¢</span>
                 <button
                   type="button"
                   class="inline-tray-btn ${trayOpen ? "open" : ""}"
@@ -1935,6 +2032,8 @@ export class PassableSafetyCard extends LitElement {
                 </div>
               `}
         </div>
+
+        ${detAlertUI.stripHtml}
 
         ${trayOpen
           ? html`
@@ -2053,8 +2152,8 @@ export class PassableSafetyCard extends LitElement {
                   <h3 class="detector-name">${base.name} (${base.model})</h3>
                   <span class="detector-sub">
                     ${summary.baseTel.ssid ? `Wi-Fi: ${summary.baseTel.ssid}` : "Wireless Bridge"}
-                    ${summary.baseTel.wifiSignal !== null ? ` • ${summary.baseTel.wifiSignal} dBm` : ""}
-                    ${summary.baseTel.ipAddress ? ` • ${summary.baseTel.ipAddress}` : ""}
+                    ${summary.baseTel.wifiSignal !== null ? ` â€¢ ${summary.baseTel.wifiSignal} dBm` : ""}
+                    ${summary.baseTel.ipAddress ? ` â€¢ ${summary.baseTel.ipAddress}` : ""}
                   </span>
                 </div>
                 <div class="header-pills-area">
@@ -2666,7 +2765,7 @@ export class PassableSafetyCard extends LitElement {
     const title = this.config.title || "Smoke & CO Safety Center";
     const subtitle =
       this.config.subtitle ||
-      `${topology.devices.length} Monitored Detectors${topology.baseStation ? " • Base Hub Online" : ""}`;
+      `${topology.devices.length} Monitored Detectors${topology.baseStation ? " â€¢ Base Hub Online" : ""}`;
 
     return html`
       <ha-card>
@@ -2914,6 +3013,7 @@ export class PassableSafetyCard extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 10px;
+        container-type: inline-size;
       }
       .card-content.no-header {
         padding: 10px;
@@ -3087,6 +3187,7 @@ export class PassableSafetyCard extends LitElement {
         gap: 10px;
         min-width: 0;
         flex: 1;
+        overflow: visible;
       }
       .model-thumb-box {
         width: 42px;
@@ -3095,6 +3196,8 @@ export class PassableSafetyCard extends LitElement {
         display: flex;
         align-items: center;
         justify-content: center;
+        position: relative;
+        overflow: visible;
         background: var(--m3-surface-highest);
         border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 50%, transparent);
         flex-shrink: 0;
@@ -3105,12 +3208,15 @@ export class PassableSafetyCard extends LitElement {
         gap: 3px;
         min-width: 0;
         flex: 1;
+        overflow: hidden;
       }
       .unit-title-row {
         display: flex;
         align-items: center;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 5px;
+        min-width: 0;
+        overflow: hidden;
       }
       .unit-title {
         font-family: var(--ha-font-family-heading, var(--font-family, inherit));
@@ -3119,6 +3225,45 @@ export class PassableSafetyCard extends LitElement {
         margin: 0;
         line-height: 1.2;
         color: var(--m3-on-surface);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .unit-alert-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        padding-top: 6px;
+        margin-top: 1px;
+        border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 42%, transparent);
+      }
+      .icon-corner-badge {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border-radius: var(--m3-radius-full);
+        font-size: 10.5px;
+        font-weight: 800;
+        line-height: 17px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 0 2px var(--m3-surface);
+        pointer-events: none;
+        z-index: 2;
+      }
+      .icon-corner-badge.danger { background: var(--m3-danger); color: var(--m3-on-error, #fff); }
+      .icon-corner-badge.warning { background: var(--m3-warn); color: var(--m3-on-surface, #111); }
+      .icon-corner-badge.info { background: var(--m3-info, var(--m3-primary)); color: var(--m3-on-primary, #fff); }
+      .icon-corner-badge.neutral { background: var(--m3-surface-highest); color: var(--m3-on-surface); }
+      .icon-corner-badge.narrow-fallback { display: none; }
+      @container (max-width: 340px) {
+        .zone-inline-chip.compact-inline { display: none; }
+        .icon-corner-badge.narrow-fallback { display: inline-flex; }
       }
       .unit-subtitle-row {
         display: flex;
@@ -4291,6 +4436,20 @@ export class PassableSafetyCardEditor extends LitElement {
                 >
                   <option value="expand">Expand Inline (Best for Phones)</option>
                   <option value="popup">Open Popup (Best for Wall Dashboards)</option>
+                </select>
+              </div>
+              <div class="field-col">
+                <label class="field-label">Alert Chips Layout</label>
+                <select
+                  class="input-select"
+                  .value=${["auto", "strip", "compact", "badge"].includes(String(c.alert_layout || "auto").toLowerCase()) ? String(c.alert_layout || "auto").toLowerCase() : "auto"}
+                  .configValue=${"alert_layout"}
+                  @change=${this._valueChanged}
+                >
+                  <option value="auto">Auto (Follows Detail Mode)</option>
+                  <option value="strip">Full-Width Alert Strip</option>
+                  <option value="compact">Compact Priority Chip (+N)</option>
+                  <option value="badge">Icon Corner Badge</option>
                 </select>
               </div>
             </div>
