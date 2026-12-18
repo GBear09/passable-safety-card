@@ -5,6 +5,12 @@ All notable changes to **Passable Safety Card** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.2] - 2026-12-17
+
+### Fixed
+- **X-Sense Independent Cloud Smoke & CO Discovery**: Merged X-Sense `*_smoke_co_smoke` and `*_smoke_co_carbon_monoxide` binary sensors (including area-prefixed entity IDs) into their matching X-Sense detector cards instead of spawning duplicate generic detector tiles.
+- **Independent Cloud Smoke/CO Fallback**: Uses the dedicated cloud smoke and CO channels (`Wheemer/ha-xsense` v1.7.3+) alongside `alarm_status` so cloud fallback distinguishes smoke vs. CO alarms accurately without false cross-triggering.
+
 ## [2.5.1] - 2026-12-07
 
 ### Fixed

@@ -1,6 +1,6 @@
 /**
  * Passable Safety Card
- * Version: 2.4.0
+ * Version: 2.5.2
  * GitHub: https://github.com/GBear09/passable-safety-card
  *
  * Passable design-system Smoke & CO Safety Command Center with dynamic auto-discovery
@@ -9,7 +9,7 @@
  * with a responsive 3-tab Command Center popup and inline "full" Command Center mode.
  */
 
-const CARD_VERSION = "2.5.1";
+const CARD_VERSION = "2.5.2";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -692,6 +692,7 @@ export class PassableSafetyCard extends LitElement {
           brand: brand || "standard",
           smoke_entity: null,
           co_entity: null,
+          alarm_status_entity: null,
           smoke_alarm_state_entity: null,
           co_alarm_state_entity: null,
           co_reading_entity: null,
@@ -736,6 +737,29 @@ export class PassableSafetyCard extends LitElement {
       return devicesMap.get(key);
     };
 
+    // Pre-scan canonical X-Sense detector slugs & device IDs so area-prefixed
+    // separate cloud smoke/CO entities (e.g. front_foyer_entryway_smoke_co_smoke)
+    // merge cleanly into their parent X-Sense device regardless of iteration order.
+    const knownXsenseSlugs = new Set();
+    const deviceIdToXsenseSlug = new Map();
+    const entityReg = this.hass?.entities || {};
+    for (const entityId of Object.keys(states)) {
+      if (excludeList.includes(entityId)) continue;
+      let slugCandidate = null;
+      const mAlarm = entityId.match(/^binary_sensor\.(.+)_smoke_co_alarm_status$/);
+      const mLocal = entityId.match(/^binary_sensor\.(.+)_smoke_co_local_(smoke|co)_status$/);
+      if (mAlarm) slugCandidate = mAlarm[1];
+      else if (mLocal) slugCandidate = mLocal[1];
+      if (slugCandidate) {
+        knownXsenseSlugs.add(slugCandidate);
+        const regDeviceId = entityReg[entityId]?.device_id;
+        if (regDeviceId && !deviceIdToXsenseSlug.has(regDeviceId)) {
+          deviceIdToXsenseSlug.set(regDeviceId, slugCandidate);
+        }
+      }
+    }
+    const sortedXsenseSlugs = Array.from(knownXsenseSlugs).sort((a, b) => b.length - a.length);
+
     // Pass 1: Physical Smoke / CO detector discovery
     for (const [entityId, stateObj] of Object.entries(states)) {
       if (excludeList.includes(entityId)) continue;
@@ -764,20 +788,35 @@ export class PassableSafetyCard extends LitElement {
       let brand = "standard";
       let slug = "";
       let isXsenseLocal = false;
+      let isXsenseAlarmStatus = false;
+      let xsenseCloudChannel = null;
 
       const xsenseMatch = entityId.match(/^binary_sensor\.(.+)_smoke_co_alarm_status$/);
       const xsenseLocalMatch = entityId.match(/^binary_sensor\.(.+)_smoke_co_local_(smoke|co)_status$/);
+      const xsenseCloudChannelMatch = entityId.match(/^binary_sensor\.(.+)_smoke_co_(smoke|carbon_monoxide)$/);
       const nestMatch = entityId.match(/^binary_sensor\.nest_protect_([a-z0-9_]+)_(smoke|co)_status$/);
 
       if (xsenseMatch) {
         slug = xsenseMatch[1];
         key = `${slug}_smoke_co`;
         brand = "x-sense";
+        isXsenseAlarmStatus = true;
       } else if (xsenseLocalMatch) {
         slug = xsenseLocalMatch[1];
         key = `${slug}_smoke_co`;
         brand = "x-sense";
         isXsenseLocal = true;
+      } else if (xsenseCloudChannelMatch) {
+        const rawSlug = xsenseCloudChannelMatch[1];
+        const regDeviceId = entityReg[entityId]?.device_id;
+        slug =
+          (regDeviceId && deviceIdToXsenseSlug.get(regDeviceId)) ||
+          (knownXsenseSlugs.has(rawSlug) ? rawSlug : null) ||
+          sortedXsenseSlugs.find((s) => rawSlug.endsWith(`_${s}`)) ||
+          rawSlug;
+        key = `${slug}_smoke_co`;
+        brand = "x-sense";
+        xsenseCloudChannel = xsenseCloudChannelMatch[2];
       } else if (nestMatch) {
         slug = nestMatch[1];
         key = `nest_protect_${slug}`;
@@ -805,6 +844,15 @@ export class PassableSafetyCard extends LitElement {
         }
         if (xsenseLocalMatch[2] === "co" && !dev.local_co_entity) {
           dev.local_co_entity = entityId;
+        }
+      } else if (isXsenseAlarmStatus) {
+        if (!dev.alarm_status_entity) dev.alarm_status_entity = entityId;
+      } else if (xsenseCloudChannel) {
+        if (xsenseCloudChannel === "smoke" && !dev.smoke_entity) {
+          dev.smoke_entity = entityId;
+        }
+        if (xsenseCloudChannel === "carbon_monoxide" && !dev.co_entity) {
+          dev.co_entity = entityId;
         }
       } else {
         if (isSmoke && !dev.smoke_entity) dev.smoke_entity = entityId;
@@ -1051,6 +1099,7 @@ export class PassableSafetyCard extends LitElement {
 
     const smokeObj = st(dev.smoke_entity);
     const coObj = st(dev.co_entity);
+    const alarmStatusObj = st(dev.alarm_status_entity);
     const smokeStateObj = st(dev.smoke_alarm_state_entity);
     const coStateObj = st(dev.co_alarm_state_entity);
     const coReadObj = st(dev.co_reading_entity);
@@ -1082,7 +1131,11 @@ export class PassableSafetyCard extends LitElement {
       ? localOnlineObj.state === "on"
       : this._isValidState(localSmokeObj) || this._isValidState(localCoObj);
     const isCloudOnline =
-      this._isValidState(smokeObj) || this._isValidState(batObj) || this._isValidState(coReadObj);
+      this._isValidState(smokeObj) ||
+      this._isValidState(coObj) ||
+      this._isValidState(alarmStatusObj) ||
+      this._isValidState(batObj) ||
+      this._isValidState(coReadObj);
     const transportMode =
       dev.brand === "x-sense" && hasLocal
         ? isLocalOnline
@@ -1118,14 +1171,18 @@ export class PassableSafetyCard extends LitElement {
       (coPpm !== null && coPpm >= 30);
     const isCoHeadsUp = !isCoEmergency && coStateStr === "heads_up";
 
+    const cloudSmokeOn = smokeObj?.state === "on" || smokeObj?.state === "smoke";
+    const hasDedicatedCloudChannels =
+      this._isValidState(smokeObj) || this._isValidState(coObj);
     const cloudCombinedSmoke =
-      smokeObj?.state === "on" &&
-      !(this._isValidState(localSmokeObj) && localSmokeObj.state === "off" && isCoEmergency);
+      alarmStatusObj?.state === "on" &&
+      !(this._isValidState(localSmokeObj) && localSmokeObj.state === "off" && isCoEmergency) &&
+      !(hasDedicatedCloudChannels && smokeObj?.state === "off" && isCoEmergency);
     const isSmokeEmergency =
       localSmokeOn ||
       (dev.brand === "x-sense"
-        ? cloudCombinedSmoke
-        : smokeObj?.state === "on" || smokeObj?.state === "smoke" || smokeStateStr === "emergency");
+        ? cloudSmokeOn || cloudCombinedSmoke
+        : cloudSmokeOn || smokeStateStr === "emergency");
     const isSmokeHeadsUp = !isSmokeEmergency && smokeStateStr === "heads_up";
 
     const isHeatAlert = heatObj?.state === "on";
@@ -1180,7 +1237,7 @@ export class PassableSafetyCard extends LitElement {
         : dev.test_button || dev.local_test_button;
     const activeSmokeEntity = this._isValidState(localSmokeObj)
       ? dev.local_smoke_entity
-      : dev.smoke_alarm_state_entity || dev.smoke_entity || dev.local_smoke_entity;
+      : dev.smoke_alarm_state_entity || dev.smoke_entity || dev.alarm_status_entity || dev.local_smoke_entity;
     const activeCoEntity = this._isValidState(localCoObj)
       ? dev.local_co_entity
       : activeCoReadEntity || dev.co_entity || dev.local_co_entity;
