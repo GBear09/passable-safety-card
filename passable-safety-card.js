@@ -1,6 +1,6 @@
 /**
  * Passable Safety Card
- * Version: 2.5.2
+ * Version: 2.5.3
  * GitHub: https://github.com/GBear09/passable-safety-card
  *
  * Passable design-system Smoke & CO Safety Command Center with dynamic auto-discovery
@@ -9,7 +9,7 @@
  * with a responsive 3-tab Command Center popup and inline "full" Command Center mode.
  */
 
-const CARD_VERSION = "2.5.2";
+const CARD_VERSION = "2.5.3";
 
 const SAFETY_TABS = [
   { id: "overview", label: "Overview", icon: "mdi:shield-home" },
@@ -1722,9 +1722,11 @@ export class PassableSafetyCard extends LitElement {
                   type="button"
                   class="footer-command-link"
                   @click=${(e) => this._openModal("overview", e)}
+                  title="Open Safety Command Center"
+                  aria-label="Open Safety Command Center"
                 >
                   <ha-ripple></ha-ripple>
-                  Command Center →
+                  Details ›
                 </button>
               </div>
             `
@@ -3483,14 +3485,23 @@ export class PassableSafetyCard extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
+        min-width: 0;
         padding-top: 2px;
       }
       .footer-chips {
         display: flex;
         align-items: center;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 6px;
+        min-width: 0;
+        flex: 1;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .footer-chips::-webkit-scrollbar {
+        display: none;
       }
       .footer-chip {
         position: relative;
@@ -3507,6 +3518,8 @@ export class PassableSafetyCard extends LitElement {
         font-family: inherit;
         font-size: 12px;
         font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
         cursor: pointer;
         transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), border-color var(--m3-effects-fast);
       }
@@ -3529,6 +3542,11 @@ export class PassableSafetyCard extends LitElement {
         color: var(--m3-info);
       }
       .footer-command-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+        white-space: nowrap;
         background: none;
         border: none;
         border-radius: var(--m3-radius-full);
